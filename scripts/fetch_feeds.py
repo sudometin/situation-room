@@ -15,6 +15,7 @@ import os
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -27,10 +28,24 @@ LL2_KEY = os.environ.get("LL2_API_KEY")
 TODAY = dt.datetime.now(dt.timezone.utc).date()
 
 
-def get(url, headers=None, timeout=30):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+def get(url, headers=None, timeout=30, tries=3, wait=8):
+    """GET with retries on 429/5xx/timeouts (arXiv and APOD are flaky from cloud runners)."""
+    last = None
+    for i in range(tries):
+        req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code not in (429, 500, 502, 503, 504):
+                raise
+            ra = e.headers.get("Retry-After")
+            time.sleep(int(ra) if ra and ra.isdigit() else wait * (i + 1))
+        except (urllib.error.URLError, TimeoutError) as e:
+            last = e
+            time.sleep(wait * (i + 1))
+    raise last
 
 
 def get_json(url, **kw):
@@ -44,18 +59,38 @@ def authors(names, n=3):
 
 # ---------------- arXiv (no CORS any more, so it lives here) ----------------
 ATOM = {"a": "http://www.w3.org/2005/Atom"}
-ARXIV_QUERIES = {
-    "neuro": "cat:q-bio.NC",
-    "olfaction": 'all:olfactory OR all:olfaction OR all:odor OR all:odour',
-    "astro": "cat:astro-ph.GA OR cat:astro-ph.CO OR cat:astro-ph.HE",
-    "quantum": "cat:quant-ph",
-}
+# Category feeds come from arXiv's RSS service (lighter, rarely rate-limited);
+# the keyword search for olfaction needs the API.
+ARXIV_RSS = {"neuro": "q-bio.NC", "astro": "astro-ph.GA+astro-ph.CO+astro-ph.HE", "quantum": "quant-ph"}
+ARXIV_SEARCH = {"olfaction": "all:olfactory OR all:olfaction OR all:odorant OR abs:odor"}
+DC = "{http://purl.org/dc/elements/1.1/}"
+
+
+def arxiv_rss(cats, n=14):
+    root = ET.fromstring(get(f"https://rss.arxiv.org/rss/{cats}", timeout=60))
+    items = []
+    for it in root.iter("item"):
+        if (it.findtext("{http://arxiv.org/schemas/atom}announce_type") or "new") not in ("new", "cross"):
+            continue
+        link = (it.findtext("link") or "").strip()
+        aid = link.rsplit("/abs/", 1)[-1]
+        pub = it.findtext("pubDate") or ""
+        try:
+            d = dt.datetime.strptime(pub[:16], "%a, %d %b %Y").date().isoformat()
+        except ValueError:
+            d = pub[:16]
+        items.append({"t": " ".join((it.findtext("title") or "").split()),
+                      "a": authors((it.findtext(DC + "creator") or "").split(",")),
+                      "d": d, "u": link, "id": "arXiv:" + aid, "s": "arXiv"})
+        if len(items) >= n:
+            break
+    return items
 
 
 def arxiv(query, n=14):
     qs = urllib.parse.urlencode({"search_query": query, "sortBy": "submittedDate",
                                  "sortOrder": "descending", "max_results": n})
-    root = ET.fromstring(get("https://export.arxiv.org/api/query?" + qs, timeout=60))
+    root = ET.fromstring(get("https://export.arxiv.org/api/query?" + qs, timeout=60, tries=4, wait=15))
     items = []
     for e in root.findall("a:entry", ATOM):
         aid = e.findtext("a:id", "", ATOM).rsplit("/abs/", 1)[-1]
@@ -146,11 +181,35 @@ def launches(n=15):
     return out
 
 
+def crew():
+    url = "https://ll.thespacedevs.com/2.3.0/astronauts/?in_space=true&limit=40&mode=normal"
+    hdr = {"Authorization": f"Token {LL2_KEY}"} if LL2_KEY else None
+    out = []
+    for a in get_json(url, headers=hdr, timeout=60).get("results", []):
+        ag = a.get("agency") or {}
+        nat = a.get("nationality")
+        if isinstance(nat, list):
+            nat = ", ".join(x.get("nationality_name") or x.get("name", "") for x in nat if isinstance(x, dict))
+        out.append({"name": a.get("name"), "agency": ag.get("abbrev") or ag.get("name"), "nat": nat or ""})
+    return sorted(out, key=lambda x: (x["agency"] or "", x["name"] or ""))
+
+
+def news(n=12):
+    r = get_json(f"https://api.spaceflightnewsapi.net/v4/articles/?limit={n}&ordering=-published_at")
+    return [{"t": a.get("title"), "u": a.get("url"), "site": a.get("news_site"), "d": a.get("published_at")}
+            for a in r.get("results", []) if a.get("url", "").startswith("https://")]
+
+
 # ---------------- NASA ----------------
 def apod():
-    r = get_json(f"https://api.nasa.gov/planetary/apod?api_key={NASA_KEY}")
+    try:
+        r = get_json(f"https://api.nasa.gov/planetary/apod?api_key={NASA_KEY}&thumbs=true", timeout=45)
+    except Exception:  # today's entry is sometimes late or the service hiccups
+        y = (TODAY - dt.timedelta(days=1)).isoformat()
+        r = get_json(f"https://api.nasa.gov/planetary/apod?api_key={NASA_KEY}&thumbs=true&date={y}", timeout=45)
     return {"title": r.get("title"), "date": r.get("date"), "expl": r.get("explanation"), "url": r.get("url"),
-            "hdurl": r.get("hdurl"), "media": r.get("media_type"), "copy": (r.get("copyright") or "").strip()}
+            "hdurl": r.get("hdurl"), "media": r.get("media_type"), "thumb": r.get("thumbnail_url"),
+            "copy": " ".join((r.get("copyright") or "").split())}
 
 
 def neo():
@@ -212,12 +271,16 @@ def main():
         except Exception as e:  # keep the old data for this source
             failed.append(f"{name} ({e.__class__.__name__}: {e})")
 
-    for k, q in ARXIV_QUERIES.items():
-        run(f"arxiv.{k}", lambda q=q: arxiv(q), lambda v, k=k: data["arxiv"].__setitem__(k, v))
+    for k, c in ARXIV_RSS.items():
+        run(f"arxiv.{k}", lambda c=c: arxiv_rss(c), lambda v, k=k: data["arxiv"].__setitem__(k, v))
         time.sleep(3.5)  # arXiv asks for one request every 3 seconds
+    for k, q in ARXIV_SEARCH.items():
+        run(f"arxiv.{k}", lambda q=q: arxiv(q), lambda v, k=k: data["arxiv"].__setitem__(k, v))
     run("pubmed", pubmed, lambda v: data.__setitem__("pubmed", v))
     run("biorxiv", biorxiv, lambda v: data.__setitem__("biorxiv", v))
     run("launches", launches, lambda v: data.__setitem__("launches", v))
+    run("crew", crew, lambda v: data.__setitem__("crew", v))
+    run("news", news, lambda v: data.__setitem__("news", v))
     run("apod", apod, lambda v: data.__setitem__("apod", v))
     run("neo", neo, lambda v: data.__setitem__("neo", v))
     run("quakes", quakes, lambda v: data.__setitem__("quakes", v))

@@ -10,16 +10,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/app.css">
 </head><body>
-<div class="clock mono" id="clock" aria-label="Clocks"></div>
+<div class="topbar"><div class="clock mono" id="clock" aria-label="Clocks"></div><nav class="secnav" aria-label="Sections"><a href="#globe">Globe</a><a href="#live">Live</a><a href="#sun">Sun</a><a href="#papers">Papers</a><a href="#frontiers">Frontiers</a></nav></div>
 <header>
   <a class="brand" href="./" aria-label="Science Situation Room home"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#ffe9a8" stroke-width="1.6"/><ellipse cx="13" cy="13" rx="11" ry="4.2" fill="none" stroke="#8fb8ff" stroke-width="1.2" transform="rotate(-25 13 13)"/><circle cx="13" cy="13" r="2.6" fill="#ffe9a8"/></svg><span>Science Situation Room</span></a>
   <div class="chips" id="chips" role="group" aria-label="Map layers"></div>
   <div class="hbtns"><button class="termbtn mono" id="termbtn" aria-label="Open terminal">&gt;_</button><button class="tour" id="tour" aria-pressed="false">Live tour</button></div>
 </header>
-<main>
+<main id="globe">
   <div class="stage" id="stage" aria-label="Interactive globe. Drag to rotate, tap a light for details.">
     <canvas id="cv"></canvas>
-    <div class="hudbar"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+    <div class="hudbar"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom">⟲</button></div>
     <div class="readout mono" id="readout"></div>
     <div class="legend">Drag to rotate · tap a light · press <kbd>`</kbd> for the terminal</div>
   </div>
@@ -28,13 +28,31 @@
 
 <section class="band" id="live">
   <h2>Live desk</h2>
-  <p class="lede">The planet right now: what's about to launch, what just shook, how the Sun is behaving and what's flying past us today.</p>
+  <p class="lede">The planet right now: what's about to launch, who's up there, what the Sun is doing, what just shook and what's flying past us today.</p>
   <div class="desk">
-    <article class="card wide"><h3>Next launches</h3><ol class="launches" id="launchlist"></ol></article>
-    <article class="card"><h3>Geomagnetic activity · Kp</h3><div class="kpnow" id="kpnow"></div><div class="fig kp" id="kpfig"><svg id="kpsvg" role="img" aria-label="Planetary K-index, last days"></svg></div><p class="note">Kp ≥ 5 is a geomagnetic storm (G1+), the kind that pushes auroras toward the mid-latitudes.</p></article>
-    <article class="card"><h3>Strongest quakes · 24 h</h3><ol class="quakes" id="quakelist"></ol></article>
-    <article class="card"><h3>Near-Earth objects today</h3><ol class="neo" id="neolist"></ol><p class="note">Distance in lunar distances (LD); 1 LD ≈ 384,400 km.</p></article>
+    <article class="card wide launchcard"><div class="chead"><h3>Next launches</h3><span class="pill live">live countdown</span></div><div id="nextup"></div><ol class="launches" id="launchlist"></ol></article>
+    <div class="stack">
+      <article class="card crewcard"><div class="chead"><h3>Humans in space</h3></div><div id="crew"></div></article>
+      <article class="card mooncard" id="moon"></article>
+    </div>
+    <article class="card full suncard" id="sun">
+      <div class="sunimg">
+        <div class="seg" id="sdotabs" role="tablist" aria-label="Solar imaging wavelength"></div>
+        <a id="sdolink" href="https://sdo.gsfc.nasa.gov/data/" rel="noopener"><img id="sdoimg" alt="Latest image of the Sun from NASA's Solar Dynamics Observatory" width="1024" height="1024"></a>
+        <p class="note" id="sdocap"></p>
+      </div>
+      <div class="sunstats">
+        <div class="chead"><h3>The Sun right now</h3><span class="pill live">NOAA SWPC</span></div>
+        <div class="swgrid" id="sw"></div>
+        <div class="kprow"><div class="kpnow" id="kpnow"></div><span class="kicker">Planetary K-index, last 7 days</span></div>
+        <div class="fig kp" id="kpfig"><svg id="kpsvg" role="img" aria-label="Planetary K-index over the last week"></svg></div>
+        <p class="note">Kp ≥ 5 is a geomagnetic storm. A southward Bz (negative) and fast solar wind push auroras toward the mid-latitudes. Turn on the Aurora layer to see the oval on the globe.</p>
+      </div>
+    </article>
+    <article class="card"><div class="chead"><h3>Strongest quakes</h3><span class="pill">24 h · M2.5+</span></div><ol class="quakes" id="quakelist"></ol></article>
+    <article class="card"><div class="chead"><h3>Near-Earth objects</h3><span class="pill">today</span></div><ol class="neo" id="neolist"></ol><p class="note">LD = lunar distance, about 384,400 km. PHA = potentially hazardous asteroid, a size and orbit class, not a threat today.</p></article>
     <article class="card apod" id="apod"></article>
+    <article class="card full"><div class="chead"><h3>Spaceflight headlines</h3><span class="pill">Spaceflight News API</span></div><ol class="news" id="newslist"></ol></article>
   </div>
 </section>
 
@@ -54,7 +72,7 @@
 <div class="ticker" aria-label="Feed"><div id="tick"></div></div>
 <footer>
   <div><b>Science Situation Room</b> by <a href="https://imatin.dev">Matin Hassanloo</a> · <a href="https://lab.imatin.dev">lab</a> · <a href="https://github.com/sudometin">github</a></div>
-  <div class="src" id="srcline">Live data: <a href="https://earthquake.usgs.gov/earthquakes/feed/">USGS</a> · <a href="https://www.swpc.noaa.gov/">NOAA SWPC</a> · <a href="https://wheretheiss.at/">Where the ISS at?</a> · <a href="https://thespacedevs.com/llapi">Launch Library 2 (The Space Devs)</a> · <a href="https://api.nasa.gov/">NASA APOD &amp; NeoWs</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/">PubMed</a> · <a href="https://www.biorxiv.org/">bioRxiv</a>. Thank you to arXiv for use of its open access interoperability.</div>
+  <div class="src" id="srcline">Live data: <a href="https://earthquake.usgs.gov/earthquakes/feed/">USGS</a> · <a href="https://www.swpc.noaa.gov/">NOAA SWPC</a> · <a href="https://wheretheiss.at/">Where the ISS at?</a> · <a href="https://sdo.gsfc.nasa.gov/">NASA SDO</a> · <a href="https://www.spaceflightnewsapi.net/">Spaceflight News API</a> · <a href="https://thespacedevs.com/llapi">Launch Library 2 (The Space Devs)</a> · <a href="https://api.nasa.gov/">NASA APOD &amp; NeoWs</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/">PubMed</a> · <a href="https://www.biorxiv.org/">bioRxiv</a>. Thank you to arXiv for use of its open access interoperability.</div>
   <div class="src">Facility facts and milestones as of mid-2026; planned dates are the projects' own targets. <span id="gen"></span></div>
 </footer>
 

@@ -4,9 +4,9 @@
    COLOUR and TYPE: deep space ink, spectral layer hues, starlight accent; Chakra Petch, Inter, JetBrains Mono for readouts
    LAYOUT: clock strip, header with layer chips, globe + intel panel, live desk, paper radar, frontiers, ticker */
 :root{color-scheme:dark;--bg:#060a13;--panel:#0b1220;--card:#0f1829;--line:#1a2538;--ink:#e8eef8;--dim:#8a97ad;--acc:#ffe9a8;
---space:#8fb8ff;--physics:#ffc94d;--life:#ff6f91;--earth:#4fd6a8;--launch:#c4a6ff;--quake:#ff7a45;--rocket:#7ef0ff}
+--space:#8fb8ff;--physics:#ffc94d;--life:#ff6f91;--earth:#4fd6a8;--launch:#c4a6ff;--quake:#ff7a45;--rocket:#7ef0ff;--aurora:#5dffa8}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:20px}
+html{scroll-padding-top:52px;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 a{color:var(--acc)}
 h1,h2,h3,.brand{font-family:"Chakra Petch",Inter,sans-serif}
@@ -15,7 +15,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 kbd{font-family:"JetBrains Mono",monospace;font-size:11px;padding:1px 5px;border:1px solid var(--line);border-radius:4px;background:var(--card)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.clock{display:flex;flex-wrap:wrap;gap:4px 22px;padding:7px max(3vw,16px);font-size:12px;color:var(--dim);border-bottom:1px solid var(--line);background:#04070e}
+.topbar{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:8px 20px;padding:7px max(3vw,16px);border-bottom:1px solid var(--line);background:#04070ef0;backdrop-filter:blur(8px)}
+.clock{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:12px;color:var(--dim);flex:1}
+.secnav{display:flex;gap:4px}
+.secnav a{padding:4px 10px;border-radius:8px;color:var(--dim);text-decoration:none;font-size:13px}
+.secnav a:hover{color:var(--ink);background:var(--card)}
 .clock b{color:var(--ink);font-weight:600;margin-left:6px;white-space:nowrap}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:12px max(3vw,16px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;color:var(--ink);text-decoration:none}
@@ -69,23 +73,34 @@ aside h2{font-size:30px;line-height:1.08;margin:6px 0 6px;text-wrap:balance}
 .band h2{font-size:clamp(28px,3.4vw,40px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
 .lede{color:var(--dim);max-width:65ch;margin:0 0 24px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
-.desk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.card{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.desk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+.stack{display:flex;flex-direction:column;gap:14px}.stack .crewcard{flex:1}
+.card{position:relative;padding:20px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,#111b2e,#0d1626);overflow:hidden}
+.card::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:linear-gradient(90deg,transparent,rgba(143,184,255,.35),transparent)}
+.chead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin-bottom:12px}
+.chead h3{margin:0}
+.pill{font-size:11.5px;padding:2px 9px;border-radius:10px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.pill.live{color:var(--earth);border-color:color-mix(in srgb,var(--earth) 45%,transparent)}
+.pill.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--earth);margin-right:6px;vertical-align:1px;animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.card.full{grid-column:1/-1}
 .card h3{margin:0 0 10px;font-size:18px}
 .card.wide{grid-column:span 2}
 .note{font-size:13px;color:var(--dim);margin:10px 0 0}
 .empty{color:var(--dim);font-size:14px;display:block!important;grid-column:1/-1;border:0!important}
 ol.launches,ol.quakes,ol.neo,ol.plist{list-style:none;margin:0;padding:0}
 .launches li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:10px 0;border-top:1px solid var(--line)}
-.launches li:first-child,.quakes li:first-child,.neo li:first-child{border-top:0}
+.launches li:first-child,.quakes li:first-child,.neo li:first-child,.news li:first-child{border-top:0}
 .launches button,.quakes button{all:unset;cursor:pointer;font-weight:600}
 .launches button:hover,.quakes button:hover{color:var(--rocket)}
-.launches small,.quakes small,.neo small{grid-column:1;color:var(--dim);font-size:13px}
+.launches small,.neo small{grid-column:1;color:var(--dim);font-size:13px}
+.quakes small{grid-column:2;color:var(--dim);font-size:13px}
 .tminus{grid-row:span 2;align-self:center;font-family:"JetBrains Mono";font-size:13px;color:var(--rocket);white-space:nowrap;text-align:right}
 .st{font-size:11px;padding:1px 7px;border-radius:8px;border:1px solid currentColor;margin-left:6px;color:var(--dim)}
 .st.go{color:var(--earth)}
-.quakes li,.neo li{display:grid;grid-template-columns:46px minmax(0,1fr);gap:2px 10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
-.mag{grid-row:span 2;font-family:"Chakra Petch";font-weight:700;font-size:20px;color:var(--quake)}
+.quakes li,.neo li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:2px 12px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:center}
+.quakes .bar{grid-column:2;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--quake),transparent);margin-top:4px}
+.mag{grid-row:span 3;font-family:"Chakra Petch";font-weight:700;font-size:22px;color:var(--quake);text-align:center;border:1px solid color-mix(in srgb,var(--quake) 40%,transparent);border-radius:10px;padding:6px 0}
 .neo li{grid-template-columns:minmax(0,1fr) auto}
 .neo .ld{grid-row:span 2;font-family:"JetBrains Mono";font-size:13px;text-align:right;white-space:nowrap}
 .haz{color:var(--quake);font-size:12px;margin-left:6px}
@@ -93,8 +108,52 @@ ol.launches,ol.quakes,ol.neo,ol.plist{list-style:none;margin:0;padding:0}
 .kpnow b{font-size:44px;line-height:1}
 .kpnow span{color:var(--dim);font-size:14px;font-family:Inter,sans-serif}
 .fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.kp{height:150px;margin-top:8px}
-.apod{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start}
+.kp{height:130px;margin-top:6px}
+.kprow{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;margin-top:16px}
+/* next-up hero */
+.nextup{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:16px;margin-bottom:6px;border-radius:12px;background:radial-gradient(120% 140% at 100% 0,color-mix(in srgb,var(--rocket) 16%,transparent),transparent 60%),#0a1322;border:1px solid color-mix(in srgb,var(--rocket) 30%,transparent)}
+.nextup .k{font-size:12px;color:var(--rocket)}
+.nextup b{font-family:"Chakra Petch";font-size:22px;line-height:1.15;display:block}
+.nextup .cd{grid-row:span 3;font-family:"JetBrains Mono";font-weight:600;font-size:clamp(22px,3vw,34px);color:var(--rocket);text-align:right;white-space:nowrap}
+.nextup small{color:var(--dim);font-size:13px}
+.soon{animation:blink 1s infinite;color:var(--quake)!important}
+/* crew */
+.crewn{display:flex;align-items:baseline;gap:10px;font-family:"Chakra Petch"}
+.crewn b{font-size:56px;line-height:1;color:var(--acc)}
+.crewn span{color:var(--dim);font-family:Inter;font-size:14px}
+.crew{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:2px;max-height:300px;overflow-y:auto}
+.crew li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:14px;border-top:1px solid var(--line)}
+.crew li:first-child{border-top:0}
+.crew img,.crew i{width:32px;height:32px;border-radius:50%;object-fit:cover;background:#1a2538;display:grid;place-items:center;font-style:normal;font-size:12px;color:var(--dim)}
+.crew em{font-style:normal;font-size:12px;color:var(--dim);white-space:nowrap}
+/* sun */
+.suncard{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px;align-items:start}
+.sunimg img{display:block;width:100%;height:auto;aspect-ratio:1;border-radius:50%;background:#000;box-shadow:0 0 60px color-mix(in srgb,var(--sdo,#ffb347) 35%,transparent);margin:14px auto 0;max-width:420px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:36px;padding:4px 11px;border:1px solid var(--line);border-radius:9px;background:transparent;font:500 12.5px "JetBrains Mono",monospace;color:var(--dim)}
+.seg button[aria-selected=true]{color:#120c00;background:var(--sdo);border-color:var(--sdo)}
+.sunimg .note{text-align:center}
+.swgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sw{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#0a1322}
+.sw b{display:block;font-family:"Chakra Petch";font-size:28px;line-height:1.1}
+.sw span{font-size:12.5px;color:var(--dim)}
+.sw .m{display:block;height:4px;border-radius:2px;background:#1a2538;margin-top:8px;overflow:hidden}
+.sw .m i{display:block;height:100%;border-radius:2px}
+/* moon */
+.mooncard{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center}
+.mooncard h3{margin:0 0 4px}
+.mooncard svg{width:120px;height:120px}
+.mooncard .facts{margin:8px 0 0;font-size:13.5px;gap:4px 12px}.mooncard dd{white-space:nowrap}
+.sunimg img.off{visibility:hidden}
+/* news */
+.news{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 22px}
+.news li{padding:10px 0;border-top:1px solid var(--line)}
+.news li:nth-child(-n+4){border-top:0}
+.news a{color:var(--ink);text-decoration:none;font-weight:600;line-height:1.35}
+.news a:hover{color:var(--acc)}
+.news small{display:block;color:var(--dim);font-size:12.5px;margin-top:3px}
+.apod{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
+.apod h4{margin:0;font:600 17px/1.25 "Chakra Petch"}
 .apod img,.apod iframe{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;border:0;background:#000}
 .apod p{font-size:14px;color:var(--dim);margin:0}
 .phead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:end}
@@ -125,8 +184,8 @@ footer .src{max-width:110ch}
 #tform{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
 #tform label{color:var(--earth);white-space:nowrap}
 #tin{flex:1;background:transparent;border:0;color:var(--ink);font:16px "JetBrains Mono",monospace;outline:none;min-height:32px}
-@media(max-width:980px){.desk{grid-template-columns:repeat(2,minmax(0,1fr))}.card.wide{grid-column:1/-1}}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.stage{height:min(108vw,580px);min-height:360px}aside{height:auto;min-height:0;border-left:0;border-top:1px solid var(--line)}
+@media(max-width:980px){.desk{grid-template-columns:repeat(2,minmax(0,1fr))}.card.wide{grid-column:1/-1}.news{grid-template-columns:repeat(2,minmax(0,1fr))}.news li:nth-child(-n+4){border-top:1px solid var(--line)}.news li:nth-child(-n+2){border-top:0}}
+@media(max-width:860px){.secnav{display:none}.suncard{grid-template-columns:minmax(0,1fr)}main{grid-template-columns:minmax(0,1fr)}.stage{height:min(108vw,580px);min-height:360px}aside{height:auto;min-height:0;border-left:0;border-top:1px solid var(--line)}
 .chips{order:3;flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.chip{flex:none}.brand{flex:1}.legend{display:none}}
-@media(max-width:600px){.desk{grid-template-columns:minmax(0,1fr)}.brand span{font-size:17px}.clock{gap:2px 14px;font-size:11px}.clock .x{display:none}}
-@media(prefers-reduced-motion:reduce){.ticker div{animation:none}}
+@media(max-width:600px){.desk{grid-template-columns:minmax(0,1fr)}.news{grid-template-columns:minmax(0,1fr)}.news li:nth-child(2){border-top:1px solid var(--line)}.nextup{grid-template-columns:minmax(0,1fr)}.nextup .cd{grid-row:auto;text-align:left}.mooncard{grid-template-columns:90px minmax(0,1fr)}.mooncard svg{width:90px;height:90px}.brand span{font-size:17px}.clock{gap:2px 14px;font-size:11px}.clock .x{display:none}}
+@media(prefers-reduced-motion:reduce){.ticker div,.pill.live::before,.soon{animation:none}html{scroll-behavior:auto}}
