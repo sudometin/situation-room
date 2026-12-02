@@ -201,12 +201,35 @@ def news(n=12):
 
 
 # ---------------- NASA ----------------
+def apod_page():
+    """Fallback: read the APOD page on science.nasa.gov (APOD moved there in 2026).
+    Its og: tags are stale, so take the image, title and text from the page body."""
+    import html as H
+    import re
+    page = get("https://science.nasa.gov/apod/", timeout=45).decode("utf-8", "replace")
+    strip = lambda x: re.sub(r"\s+([,.;:])", r"\1", " ".join(H.unescape(re.sub(r"<[^>]+>", " ", x)).split()))
+    imgs = re.findall(r'(?:src|srcset|data-src)="([^"]*?/cds/apod/apod/[^"\s]+?\.(?:jpe?g|png|gif|webp)[^"\s]*)', page, re.I)
+    imgs = [H.unescape(i) for i in imgs]
+    imgs = [i if i.startswith("http") else "https://science.nasa.gov" + i for i in imgs]
+    img = next((i for i in imgs if "dynamicimage" in i), imgs[0] if imgs else None)
+    heads = [strip(h) for h in re.findall(r"<h[12][^>]*>(.*?)</h[12]>", page, re.S | re.I)]
+    title = next((h for h in heads if h and not re.search(r"astronomy picture of the day|^apod\b|nasa science", h, re.I)), None)
+    m = re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}", page)
+    date = dt.datetime.strptime(m.group(0), "%B %d, %Y").date().isoformat() if m else TODAY.isoformat()
+    paras = [strip(x) for x in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S | re.I)]
+    expl = max(paras, key=len) if paras else ""
+    cm = re.search(r"Credit[^<]{0,40}</[^>]+>\s*(?:<[^>]+>\s*)*(.{3,300}?)</(?:td|p|div|span)>", page, re.S | re.I)
+    if not (title and img):
+        raise ValueError("APOD page layout not recognised")
+    return {"title": title, "date": date, "expl": expl if len(expl) > 80 else "", "url": img, "hdurl": "https://science.nasa.gov/apod/",
+            "media": "image", "thumb": None, "copy": strip(cm.group(1))[:120] if cm else ""}
+
+
 def apod():
     try:
-        r = get_json(f"https://api.nasa.gov/planetary/apod?api_key={NASA_KEY}&thumbs=true", timeout=45)
-    except Exception:  # today's entry is sometimes late or the service hiccups
-        y = (TODAY - dt.timedelta(days=1)).isoformat()
-        r = get_json(f"https://api.nasa.gov/planetary/apod?api_key={NASA_KEY}&thumbs=true&date={y}", timeout=45)
+        r = get_json(f"https://api.nasa.gov/planetary/apod?api_key={NASA_KEY}&thumbs=true", timeout=45, tries=2)
+    except Exception:  # the API has been erroring since APOD moved to science.nasa.gov
+        return apod_page()
     return {"title": r.get("title"), "date": r.get("date"), "expl": r.get("explanation"), "url": r.get("url"),
             "hdurl": r.get("hdurl"), "media": r.get("media_type"), "thumb": r.get("thumbnail_url"),
             "copy": " ".join((r.get("copyright") or "").split())}
