@@ -1,55 +1,135 @@
-# Science Situation Room
+<div align="center">
 
-> POV: you are monitoring the situation, but it's science.
+# 🛰️ Science Situation Room
 
-A live dashboard for science, built around a dotted 3D globe:
+**Monitoring the situation, but for science.**
 
-- **Globe** with 42 research facilities and spaceports, a real-time day/night line, and the subsolar point.
-- **Live layers:** ISS position and ground track, USGS earthquakes, and upcoming launches pinned to their pads.
-- **Seven frontier briefings** (gravitational waves, fusion, connectomics, olfaction, neutrinos, black holes, Earth's vital signs), each with a day counter and a milestone checklist.
-- **Live desk:** launch countdowns, NOAA Kp index, strongest quakes, near-Earth objects today, and NASA's Astronomy Picture of the Day.
-- **Paper radar:** fresh arXiv (q-bio.NC, astro-ph, quant-ph, olfaction), PubMed olfaction, and bioRxiv neuroscience, all filterable.
-- **Nerd bits:** UTC/JD/MJD/GMST/Unix clocks, a terminal (press `` ` `` or ⌘K), keyboard shortcuts, deep links like `#smell`.
+A live mission-control dashboard for what's happening in science, on a spinning 3D globe.
 
-No framework, no build step: just `index.html`, `assets/` and `data/feeds.json`.
+[**situation.imatin.dev**](https://situation.imatin.dev) ·
+[![Refresh feeds](https://github.com/sudometin/situation-room/actions/workflows/feeds.yml/badge.svg)](https://github.com/sudometin/situation-room/actions/workflows/feeds.yml)
 
-## How data flows
+</div>
 
-| Source | Where it's fetched | Why |
+---
+
+## What's on the screen
+
+**The globe.** 42 research facilities, from CERN and LIGO to ALMA and FAST, plus the world's major spaceports. The day/night line comes from the Sun's real position, and a marker shows the point on Earth directly under the Sun. Drag to spin it, and tap any light to read about that facility.
+
+**Live layers.**
+- The ISS: where it is now, plus its next 90 minutes of orbit
+- Earthquakes from the last 24 hours
+- Upcoming rocket launches, pinned to their launch pads
+
+**Frontier briefings.** Seven scientific races, each tracked like a newsroom tracks a crisis: a day counter since the breakthrough, the instruments involved, and what's still left to do.
+
+| | Frontier | Counting since |
 |---|---|---|
-| ISS (wheretheiss.at), USGS quakes, NOAA SWPC Kp | Browser, live | CORS-friendly, real-time |
-| arXiv, PubMed, bioRxiv, Launch Library 2, NASA APOD/NeoWs | GitHub Action every 3 h → `data/feeds.json` | arXiv no longer allows browser requests; LL2 allows 15 req/h anonymously; keeps API keys secret |
+| 🌊 | Gravitational waves | First detection, 2015 |
+| ☀️ | Fusion energy | Lab ignition at NIF, 2022 |
+| 🧠 | Mapping the brain | Whole fly-brain connectome, 2024 |
+| 👃 | Decoding smell | Odorant receptor genes, 1991 |
+| 👻 | Neutrino mysteries | Neutrino mass, 1998 |
+| 🕳️ | Imaging black holes | First image of M87*, 2019 |
+| 🌍 | Earth's vital signs | The Keeling CO₂ record, 1958 |
 
-If any live call fails, the page falls back to the last snapshot in `feeds.json`. If that's missing too, it shows an empty state; it never shows fake data.
+**Live desk.**
+- Launch countdowns
+- Geomagnetic storm level (the Kp index)
+- The strongest earthquakes
+- Asteroids passing Earth today
+- NASA's Astronomy Picture of the Day
 
-## Deploy at situation.imatin.dev (Cloudflare Pages, recommended since DNS is on Cloudflare)
+**Paper radar.** The newest papers in neuroscience and olfaction, plus some astrophysics and quantum physics. Sources are arXiv, PubMed and bioRxiv, and you can filter the list as you type.
 
-1. Create the repo: `gh repo create sudometin/situation-room --public --source . --push`
-2. Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git → pick the repo.
-   Build command: *(none)*. Output directory: `/`.
-3. In the Pages project → Custom domains → add `situation.imatin.dev`. Cloudflare creates the DNS record.
-4. GitHub repo → Settings → Secrets and variables → Actions → add `NASA_API_KEY` (free at api.nasa.gov).
-   `LL2_API_KEY` is optional.
-5. GitHub → Actions → "Refresh feeds" → **Run workflow** once to fill `data/feeds.json`. After that it runs every 3 hours, and each commit redeploys Pages (~240 deploys/month, inside the free 500).
+## For nerds
 
-**Alternative, GitHub Pages:** Settings → Pages → deploy from `main` / root. The `CNAME` file already says `situation.imatin.dev`. In Cloudflare DNS, add `CNAME situation → sudometin.github.io`, set to DNS-only (grey cloud) until the certificate is issued.
+- A clock strip with **UTC, Julian Date, MJD, sidereal time (GMST), Unix time** and the current subsolar point
+- A built-in **terminal**: press <kbd>`</kbd> or <kbd>⌘</kbd><kbd>K</kbd>
+  ```
+  $ goto cern        $ iss            $ quakes 10
+  $ frontier smell   $ launch         $ papers neuro
+  $ ls layers        $ time           $ whoami
+  ```
+  (Try `sudo`.)
+- **Keys:** <kbd>1</kbd>–<kbd>7</kbd> open the frontiers · <kbd>T</kbd> live tour · <kbd>I</kbd> ISS · <kbd>Esc</kbd> overview · <kbd>+</kbd>/<kbd>−</kbd> zoom
+- **Deep links:** [`#smell`](https://situation.imatin.dev/#smell), [`#fusion`](https://situation.imatin.dev/#fusion), [`#gw`](https://situation.imatin.dev/#gw)…
 
-Want a different subdomain? Edit `CNAME`.
+## How it works
 
-## Local dev
+It's plain HTML, CSS and JavaScript, with no framework and no build step. The globe is drawn on a 2D canvas, and the land is a 2° grid of dots packed into a 2.6 KB string.
 
-```bash
-python3 scripts/fetch_feeds.py     # fills data/feeds.json (needs internet)
-python3 -m http.server 8000        # open http://localhost:8000
+The page gets its data in two ways:
+
+```
+ browser ──live──▶  ISS · USGS earthquakes · NOAA space weather
+    │
+    └──reads──▶ data/feeds.json ◀──every 3 h── GitHub Action ──▶ arXiv · PubMed · bioRxiv
+                                                               Launch Library 2 · NASA
 ```
 
-## Editing content
+- **Fetched live in the browser:** the ISS, earthquakes and space weather. These sources allow direct browser requests, so they're always up to date.
+- **Fetched by a GitHub Action:** everything else.
+  - arXiv blocks requests made straight from a browser.
+  - Launch Library limits anonymous users to 15 requests an hour.
+  - The NASA API key has to stay secret.
 
-Facilities, frontiers and milestones are plain arrays at the top of `assets/app.js` (`S`, `F`, `MILE`).
-Each facility is `[id, name, layer, lat, lon, place, since, key figure, blurb]`.
+  So a scheduled Action collects these feeds and commits them as one JSON file. Each commit redeploys the site.
 
-## Credits
+If a source is down, the page keeps the last good data or shows an empty state. It never makes data up.
 
-Data from USGS, NOAA SWPC, Where the ISS at?, Launch Library 2 by The Space Devs, NASA (APOD, NeoWs), NCBI PubMed, bioRxiv.
+## Run it locally
+
+```bash
+git clone https://github.com/sudometin/situation-room && cd situation-room
+python3 scripts/fetch_feeds.py      # optional: fill data/feeds.json (stdlib only)
+python3 -m http.server 8000         # → http://localhost:8000
+```
+
+## Host your own
+
+1. Fork the repo. Then turn on **GitHub Pages**, or connect it to **Cloudflare Pages** with no build command and the repo root as the output folder.
+2. Add a free [NASA API key](https://api.nasa.gov) as the repository secret `NASA_API_KEY`. A [Launch Library](https://thespacedevs.com/llapi) key (`LL2_API_KEY`) is optional.
+3. Run the **Refresh feeds** workflow once. After that it runs every 3 hours.
+4. Change `CNAME` to your own domain, or delete it.
+
+To add a facility or a frontier, edit the arrays at the top of [`assets/app.js`](assets/app.js). A facility is one line:
+
+```js
+["cern", "CERN · Large Hadron Collider", "physics", 46.234, 6.055, "Geneva", "1954", "27 km ring", "Where the Higgs boson was found…"]
+```
+
+## Layout
+
+```
+index.html                 the page
+assets/app.js              globe, panels, terminal, live data
+assets/app.css             styles
+assets/land.js             packed land mask
+data/feeds.json            written by the Action
+scripts/fetch_feeds.py     feed collector (Python, no dependencies)
+.github/workflows/         schedule
+```
+
+## Data & thanks
+
+[USGS Earthquake Hazards](https://earthquake.usgs.gov/earthquakes/feed/) ·
+[NOAA SWPC](https://www.swpc.noaa.gov/) ·
+[Where the ISS at?](https://wheretheiss.at/) ·
+[Launch Library 2 by The Space Devs](https://thespacedevs.com/llapi) ·
+[NASA APOD & NeoWs](https://api.nasa.gov/) ·
+[PubMed](https://pubmed.ncbi.nlm.nih.gov/) ·
+[bioRxiv](https://www.biorxiv.org/) ·
+land mask from [`global-land-mask`](https://pypi.org/project/global-land-mask/).
 Thank you to arXiv for use of its open access interoperability.
-Land mask from `global-land-mask` (GEBCO-derived). By [Matin Hassanloo](https://imatin.dev).
+
+Facility facts and milestones are as of mid-2026. Planned dates are each project's own target and may slip.
+
+---
+
+<div align="center">
+
+Built by [Matin Hassanloo](https://imatin.dev) · [lab.imatin.dev](https://lab.imatin.dev)
+
+</div>
