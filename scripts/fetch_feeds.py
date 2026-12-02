@@ -105,6 +105,22 @@ def arxiv(query, n=14):
     return items
 
 
+def olfaction_preprints(n=14):
+    """Olfaction preprints from all servers (bioRxiv, arXiv, medRxiv, Research Square…) via Europe PMC.
+    Used when arXiv's search API refuses the GitHub runner."""
+    q = urllib.parse.urlencode({"query": '(TITLE:olfact* OR TITLE:odor* OR TITLE:odour* OR TITLE:smell OR ABSTRACT:"olfactory bulb") AND SRC:PPR',
+                                "format": "json", "pageSize": n, "sort": "P_PDATE_D desc", "resultType": "lite"})
+    res = get_json("https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + q, timeout=45)
+    out = []
+    for r in res.get("resultList", {}).get("result", []):
+        pub = (r.get("bookOrReportDetails") or {}).get("publisher") or "preprint"
+        doi = r.get("doi")
+        out.append({"t": (r.get("title") or "").rstrip("."), "a": authors((r.get("authorString") or "").split(",")),
+                    "d": r.get("firstPublicationDate", ""), "u": f"https://doi.org/{doi}" if doi else f"https://europepmc.org/article/PPR/{r.get('id')}",
+                    "id": pub, "s": "Europe PMC"})
+    return out
+
+
 # ---------------- PubMed: olfaction ----------------
 def pubmed(n=14):
     base = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
@@ -186,6 +202,10 @@ def crew():
     hdr = {"Authorization": f"Token {LL2_KEY}"} if LL2_KEY else None
     out = []
     for a in get_json(url, headers=hdr, timeout=60).get("results", []):
+        kind = ((a.get("type") or {}).get("name") or "") if isinstance(a.get("type"), dict) else str(a.get("type") or "")
+        status = ((a.get("status") or {}).get("name") or "") if isinstance(a.get("status"), dict) else str(a.get("status") or "")
+        if "non-human" in kind.lower() or "deceased" in status.lower() or a.get("date_of_death"):
+            continue  # e.g. Laika is still flagged in_space in the database
         ag = a.get("agency") or {}
         nat = a.get("nationality")
         if isinstance(nat, list):
@@ -203,25 +223,37 @@ def news(n=12):
 # ---------------- NASA ----------------
 def apod_page():
     """Fallback: read the APOD page on science.nasa.gov (APOD moved there in 2026).
-    Its og: tags are stale, so take the image, title and text from the page body."""
+    Its og: tags are stale and the page is wrapped in site navigation, so anchor
+    everything on the position of the APOD image in the page body."""
     import html as H
     import re
     page = get("https://science.nasa.gov/apod/", timeout=45).decode("utf-8", "replace")
     strip = lambda x: re.sub(r"\s+([,.;:])", r"\1", " ".join(H.unescape(re.sub(r"<[^>]+>", " ", x)).split()))
-    imgs = re.findall(r'(?:src|srcset|data-src)="([^"]*?/cds/apod/apod/[^"\s]+?\.(?:jpe?g|png|gif|webp)[^"\s]*)', page, re.I)
-    imgs = [H.unescape(i) for i in imgs]
-    imgs = [i if i.startswith("http") else "https://science.nasa.gov" + i for i in imgs]
-    img = next((i for i in imgs if "dynamicimage" in i), imgs[0] if imgs else None)
-    heads = [strip(h) for h in re.findall(r"<h[12][^>]*>(.*?)</h[12]>", page, re.S | re.I)]
-    title = next((h for h in heads if h and not re.search(r"astronomy picture of the day|^apod\b|nasa science", h, re.I)), None)
+    m_img = None
+    for m in re.finditer(r'(?:src|srcset|data-src)="([^"]*?/cds/apod/apod/[^"\s]+?\.(?:jpe?g|png|gif|webp)[^"\s]*)', page, re.I):
+        if "dynamicimage" in m.group(1) or m_img is None:
+            m_img = m
+            if "dynamicimage" in m.group(1):
+                break
+    if not m_img:
+        raise ValueError("no APOD image on page")
+    img = H.unescape(m_img.group(1))
+    img = img if img.startswith("http") else "https://science.nasa.gov" + img
+    pos = m_img.start()
+    nav = re.compile(r"suggested searches|explore search|astronomy picture of the day|^apod\b|nasa science|news & events", re.I)
+    heads = [(h.start(), strip(h.group(1))) for h in re.finditer(r"<h[1-3][^>]*>(.*?)</h[1-3]>", page, re.S | re.I)]
+    heads = [(p_, t) for p_, t in heads if t and not nav.search(t) and len(t) < 160]
+    before = [t for p_, t in heads if p_ < pos]
+    after = [t for p_, t in heads if p_ > pos]
+    title = before[-1] if before else (after[0] if after else None)
     m = re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}", page)
     date = dt.datetime.strptime(m.group(0), "%B %d, %Y").date().isoformat() if m else TODAY.isoformat()
-    paras = [strip(x) for x in re.findall(r"<p[^>]*>(.*?)</p>", page, re.S | re.I)]
-    expl = max(paras, key=len) if paras else ""
+    paras = [strip(x.group(1)) for x in re.finditer(r"<p[^>]*>(.*?)</p>", page[pos:], re.S | re.I)]
+    expl = next((t for t in paras if len(t) > 120 and not nav.search(t[:60])), "")
     cm = re.search(r"Credit[^<]{0,40}</[^>]+>\s*(?:<[^>]+>\s*)*(.{3,300}?)</(?:td|p|div|span)>", page, re.S | re.I)
-    if not (title and img):
-        raise ValueError("APOD page layout not recognised")
-    return {"title": title, "date": date, "expl": expl if len(expl) > 80 else "", "url": img, "hdurl": "https://science.nasa.gov/apod/",
+    if not title:
+        raise ValueError("APOD title not found")
+    return {"title": title, "date": date, "expl": expl, "url": img, "hdurl": "https://science.nasa.gov/apod/",
             "media": "image", "thumb": None, "copy": strip(cm.group(1))[:120] if cm else ""}
 
 
@@ -298,7 +330,12 @@ def main():
         run(f"arxiv.{k}", lambda c=c: arxiv_rss(c), lambda v, k=k: data["arxiv"].__setitem__(k, v))
         time.sleep(3.5)  # arXiv asks for one request every 3 seconds
     for k, q in ARXIV_SEARCH.items():
-        run(f"arxiv.{k}", lambda q=q: arxiv(q), lambda v, k=k: data["arxiv"].__setitem__(k, v))
+        def search(q=q):
+            try:
+                return arxiv(q)
+            except Exception:
+                return olfaction_preprints()
+        run(f"arxiv.{k}", search, lambda v, k=k: data["arxiv"].__setitem__(k, v))
     run("pubmed", pubmed, lambda v: data.__setitem__("pubmed", v))
     run("biorxiv", biorxiv, lambda v: data.__setitem__("biorxiv", v))
     run("launches", launches, lambda v: data.__setitem__("launches", v))

@@ -182,6 +182,18 @@ function frame(now){
     ctx.fillStyle = day > 0.05 ? `rgba(226,234,248,${a.toFixed(2)})` : day > -0.1 ? `rgba(255,200,140,${(a*.75).toFixed(2)})` : `rgba(90,120,190,${(a*.6).toFixed(2)})`;
     const s = ds*(.6 + .6*z); ctx.fillRect(W/2 + R*cl*Math.sin(dl) - s/2, H/2 - R*(cp*sl - sp*cl*cd) - s/2, s, s);
   }
+  // atmosphere rim
+  const rim = ctx.createRadialGradient(W/2, H/2, R*.9, W/2, H/2, R*1.04); rim.addColorStop(0, "rgba(120,170,255,0)"); rim.addColorStop(.7, "rgba(120,170,255,.22)"); rim.addColorStop(1, "rgba(120,170,255,0)");
+  ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(W/2, H/2, R*1.04, 0, 7); ctx.fill();
+  // instrument ring: longitude ticks that turn with the globe
+  { const rr = R*1.1, acc = css("--acc"); ctx.save(); ctx.translate(W/2, H/2); ctx.strokeStyle = "rgba(143,184,255,.28)"; ctx.lineWidth = 1;
+    ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.arc(0, 0, R*1.17, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = "500 10px 'JetBrains Mono', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    for (let d = 0; d < 360; d += 5){ const a = (d - lam)*D - Math.PI/2, big = d % 30 === 0, l = big ? 9 : 4;
+      ctx.strokeStyle = big ? "rgba(255,233,168,.55)" : "rgba(143,184,255,.3)"; ctx.beginPath(); ctx.moveTo(Math.cos(a)*rr, Math.sin(a)*rr); ctx.lineTo(Math.cos(a)*(rr+l), Math.sin(a)*(rr+l)); ctx.stroke();
+      if (big && R > 170){ ctx.fillStyle = "rgba(200,212,232,.55)"; const lab = String(((d+180)%360)-180); ctx.fillText(lab, Math.cos(a)*(rr+20), Math.sin(a)*(rr+20)); } }
+    ctx.fillStyle = acc; ctx.beginPath(); ctx.moveTo(0, -rr+2); ctx.lineTo(-5, -rr-8); ctx.lineTo(5, -rr-8); ctx.closePath(); ctx.fill();
+    ctx.restore(); ctx.textAlign = "start"; ctx.textBaseline = "alphabetic"; }
   // aurora oval (NOAA OVATION nowcast)
   if (on.has("aurora")) for (const a of L.aurora){ const p = proj(a[0], a[1], 1.012); if (p[2] <= 0) continue;
     ctx.fillStyle = `rgba(93,255,168,${Math.min(.85, a[2]/45).toFixed(2)})`; const s = ds*1.9; ctx.fillRect(p[0]-s/2, p[1]-s/2, s, s); }
@@ -205,7 +217,9 @@ function frame(now){
   // quakes
   if (on.has("quake")) for (const q of L.quakes){ const p = proj(q.lat, q.lon); if (p[2] <= .02) continue;
     const r = 2 + Math.max(0, q.mag - 2)*2.2; ctx.strokeStyle = col("quake"); ctx.globalAlpha = hot ? .25 : .85; ctx.lineWidth = 1.3;
-    ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; pts.push([p[0], p[1], "quake", q]); }
+    ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.stroke();
+    if (!reduce && Date.now() - q.time < 6*36e5){ const k = ((now + q.time) % 2400)/2400; ctx.globalAlpha = (1-k)*.8; ctx.beginPath(); ctx.arc(p[0], p[1], r + k*18, 0, 7); ctx.stroke(); }
+    ctx.globalAlpha = 1; pts.push([p[0], p[1], "quake", q]); }
   // sites
   for (const s of S){ if (!on.has(s[2])) continue; const p = proj(s[3], s[4]); if (p[2] <= .02) continue;
     const c = col(s[2]), dim = hot && !hot.has(s[0]); ctx.globalAlpha = dim ? .3 : 1; ctx.fillStyle = c;
@@ -214,6 +228,10 @@ function frame(now){
     ctx.globalAlpha = 1; pts.push([p[0], p[1], "site", s]); }
   // upcoming launches
   if (on.has("rocket")) for (const l of L.launches){ if (l.lat == null) continue; const p = proj(l.lat, l.lon); if (p[2] <= .02) continue;
+    const tt = new Date(l.net) - Date.now();
+    if (tt > -36e5 && tt < 48*36e5){ const g = ctx.createLinearGradient(p[0], p[1], p[0], p[1]-46); g.addColorStop(0, "rgba(126,240,255,.8)"); g.addColorStop(1, "rgba(126,240,255,0)");
+      ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]-6); ctx.lineTo(p[0], p[1]-46); ctx.stroke();
+      ctx.fillStyle = col("rocket"); ctx.font = "600 10px 'JetBrains Mono', monospace"; ctx.fillText(tminus(new Date(l.net)).replace(/:\d\d$/, ""), p[0]+6, p[1]-38); }
     ctx.fillStyle = col("rocket"); ctx.globalAlpha = hot ? .3 : 1; ctx.beginPath(); ctx.moveTo(p[0], p[1]-7); ctx.lineTo(p[0]+4.5, p[1]+3); ctx.lineTo(p[0]-4.5, p[1]+3); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1; pts.push([p[0], p[1], "launch", l]); }
   // Moon sub-point
@@ -295,7 +313,7 @@ $("#zreset").onclick = () => { setZoom(1); phi = 25; };
 
 /* ---------- panel ---------- */
 const panel = $("#panel");
-const fcard = f => `<button class="fcard" style="--c:var(${LAYERS[f.l].c})" data-f="${f.id}"><h3>${esc(f.t)}</h3><span class="n">${days(f.d)}</span><p>${esc(f.u)}</p></button>`;
+const fcard = f => { const done = f.m.filter(m => m[0]).length; return `<button class="fcard" style="--c:var(${LAYERS[f.l].c})" data-f="${f.id}"><h3>${esc(f.t)}</h3><span class="n">${days(f.d)}</span><p>${esc(f.u)}</p><span class="prog" style="--p:${(done/f.m.length*100).toFixed(0)}%"><i></i>${done}/${f.m.length} milestones</span></button>`; };
 const back = `<button class="back" data-home>← Overview</button>`;
 function home(){
   sel = null; front = null;
@@ -386,6 +404,22 @@ document.addEventListener("keydown", e => {
 });
 
 /* ---------- clocks & readouts (1 Hz) ---------- */
+function ribbon(){
+  const nl = L.launches.filter(l => new Date(l.net) > Date.now()), wk = nl.filter(l => new Date(l.net) - Date.now() < 7*864e5).length;
+  const k = L.kp.at(-1), mo = moon(Date.now()), cr = (L.feeds?.crew || []).length, big = L.quakes[0];
+  const cell = (v, lab, c) => `<div style="--c:${c}"><b>${v}</b><span>${lab}</span></div>`;
+  const papers = Object.values(L.feeds?.arxiv || {}).flat().length + (L.feeds?.pubmed || []).length + (L.feeds?.biorxiv || []).length;
+  $("#ribbon").innerHTML =
+    cell(L.quakes.length || "—", "quakes ≥M2.5 · 24h", "var(--quake)") +
+    cell(big ? "M" + big.mag.toFixed(1) : "—", "strongest", "var(--quake)") +
+    cell(wk || "—", "launches this week", "var(--rocket)") +
+    cell(cr || "—", "humans in orbit", "var(--acc)") +
+    cell(L.xray ? flareClass(L.xray.flux) : "—", "X-ray flare level", L.xray ? flareCol(L.xray.flux) : "var(--dim)") +
+    cell(L.wind ? Math.round(L.wind.speed) : "—", "km/s solar wind", "var(--space)") +
+    cell(k ? k[1].toFixed(1) : "—", "Kp index", k ? kpColor(k[1]) : "var(--dim)") +
+    cell(Math.round(mo.k*100) + "%", phaseName(mo.elong).toLowerCase(), "#efe8cf") +
+    cell(papers || "—", "fresh papers tracked", "var(--life)");
+}
 function tick(){
   const t = Date.now(), J = jd(t), sn = sun(t), d = new Date(t);
   const doy = Math.floor((t - Date.UTC(d.getUTCFullYear(), 0, 0))/864e5);
@@ -545,7 +579,7 @@ const kpRO = new ResizeObserver(drawKp); kpRO.observe(kpfig);
 const TABS = [
   {k:"neuro", n:"Neuro · arXiv", c:"--life", get:f => f.arxiv?.neuro},
   {k:"olf", n:"Olfaction · PubMed", c:"--life", get:f => f.pubmed},
-  {k:"olfx", n:"Smell · arXiv", c:"--life", get:f => f.arxiv?.olfaction},
+  {k:"olfx", n:"Smell · preprints", c:"--life", get:f => f.arxiv?.olfaction},
   {k:"bio", n:"Neuro · bioRxiv", c:"--earth", get:f => f.biorxiv},
   {k:"astro", n:"Astro · arXiv", c:"--space", get:f => f.arxiv?.astro},
   {k:"quant", n:"Quantum · arXiv", c:"--physics", get:f => f.arxiv?.quantum}
@@ -555,9 +589,25 @@ function renderPapers(){
   $("#ptabs").innerHTML = TABS.map(t => `<button role="tab" aria-selected="${t.k === tab}" data-t="${t.k}" style="--c:var(${t.c})">${esc(t.n)}</button>`).join("");
   const T = TABS.find(t => t.k === tab), q = $("#pq").value.trim().toLowerCase();
   const items = ((L.feeds && T.get(L.feeds)) || []).filter(p => !q || (p.t + " " + p.a).toLowerCase().includes(q));
-  $("#plist").style.setProperty("--c", `var(${T.c})`);
+  $("#plist").style.setProperty("--c", `var(${T.c})`); renderRadar(items, T);
   $("#plist").innerHTML = items.length ? items.map(p => `<li>${safeUrl(p.u) ? `<a href="${esc(p.u)}" rel="noopener">${esc(p.t)}</a>` : `<b>${esc(p.t)}</b>`}<div class="meta"><span class="id">${esc(p.id || p.s)}</span><span>${esc(p.a)}</span><span>${esc(p.d)}</span></div></li>`).join("")
     : `<li class="empty">${L.feeds ? (q ? "No match. grep returned 1." : "Nothing in this feed yet.") : "Paper feeds appear after the first scheduled refresh (GitHub Action)."}</li>`;
+}
+const pdate = d => { let t = Date.parse(d); if (!isNaN(t)) return t; const m = String(d || "").match(/(\d{4})\s+([A-Za-z]{3})(?:\s+(\d{1,2}))?/); return m ? Date.parse(`${m[2]} ${m[3] || 15}, ${m[1]}`) : NaN; };
+const hash = s => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0)/4294967296; };
+function renderRadar(items, T){
+  const svg = $("#radar"), now = Date.now(), maxd = 14; // radius ∝ √age so recent papers spread out
+  $(".radar").style.setProperty("--c", `var(${T.c})`);
+  let g = `<g fill="none" stroke="rgba(143,184,255,.22)"><circle r="100"/><line x1="-104" x2="104"/><line y1="-104" y2="104"/></g>`;
+  g += [[1,"1d"],[3.5,"3.5d"],[7,"7d"],[14,"14d"]].map(([d, t]) => `<circle r="${(10 + 90*Math.sqrt(d/maxd)).toFixed(1)}" fill="none" stroke="rgba(143,184,255,.14)" stroke-dasharray="1 3"/><text x="3" y="${-(10 + 90*Math.sqrt(d/maxd)) + 8}" fill="#8a97ad" font-size="6.5" font-family="JetBrains Mono">${t}</text>`).join("");
+  g += items.map((p, i) => { const age = (now - pdate(p.d))/864e5, j = hash(p.t + "r"), a = hash(p.t)*Math.PI*2;
+    const r = isNaN(age) ? 96 : 10 + 90*Math.sqrt(Math.max(0, Math.min(1, (Math.max(0, age) + j*.95)/maxd)));
+    return `<circle class="blip" data-pi="${i}" cx="${(Math.cos(a)*r).toFixed(1)}" cy="${(Math.sin(a)*r).toFixed(1)}" r="3.2" fill="${css(T.c)}" opacity="${(1 - r/140).toFixed(2)}"><title>${esc(p.t)}</title></circle>`; }).join("");
+  g += `<circle r="3" fill="${css("--acc")}"/>`;
+  svg.innerHTML = g;
+  const fresh = items.filter(p => (now - pdate(p.d))/864e5 < 2).length;
+  $("#radarcap").textContent = `${items.length} contacts · ${fresh} in the last 48 h · centre = now, edge = ${maxd} days`;
+  svg.onclick = e => { const b = e.target.closest("[data-pi]"); if (!b) return; const p = items[+b.dataset.pi]; if (safeUrl(p.u)) window.open(p.u, "_blank", "noopener"); };
 }
 $("#ptabs").addEventListener("click", e => { const b = e.target.closest("[data-t]"); if (b){ tab = b.dataset.t; renderPapers(); } });
 $("#pq").addEventListener("input", renderPapers);
@@ -578,12 +628,19 @@ function renderTicker(){
   const html = [...live, ...MILE].map(t => `<span><b>${esc(t[0])}</b>${esc(t[1])}</span>`).join("");
   $("#tick").innerHTML = html + html;
 }
-function renderAll(){ renderChips(); renderDesk(); renderPapers(); if (!sel && !front) home(); }
+function renderAll(){ ribbon(); renderChips(); renderDesk(); renderPapers(); if (!sel && !front) home(); }
+
+/* ---------- cursor glow on cards ---------- */
+document.addEventListener("pointermove", e => { const c = e.target.closest?.(".card,.fcard,.plist li"); if (!c) return; const r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px"); }, {passive:true});
+
+/* ---------- accent themes (terminal: theme amber|green|ice|default) ---------- */
+const setAccent = a => { if (a && a !== "default") document.documentElement.dataset.accent = a; else delete document.documentElement.dataset.accent; for (const k in cache) delete cache[k]; try { localStorage.setItem("accent", a || "default"); } catch {} };
+try { const a = localStorage.getItem("accent"); if (a && a !== "default") setAccent(a); } catch {}
 
 /* ---------- terminal ---------- */
 const term = $("#term"), tout = $("#tout"), tin = $("#tin"), hist = []; let hi = 0;
 const out = (s, c = "") => { tout.insertAdjacentHTML("beforeend", `<div class="${c}">${s}</div>`); tout.scrollTop = tout.scrollHeight; };
-function openTerm(){ term.hidden = false; if (!tout.childElementCount) out(`Science Situation Room v1.0 — type <span class="a">help</span>. Esc to close.`); tin.focus(); }
+function openTerm(){ term.hidden = false; if (!tout.childElementCount) out(`Science Situation Room v3 — type <span class="a">help</span>. Esc to close.`); tin.focus(); }
 function closeTerm(){ term.hidden = true; }
 $("#termbtn").onclick = openTerm; $("#tclose").onclick = closeTerm; term.addEventListener("click", e => { if (e.target === term) closeTerm(); });
 const find = q => { q = q.toLowerCase(); return S.find(s => s[0] === q) || S.find(s => s[1].toLowerCase().includes(q)); };
@@ -602,7 +659,8 @@ const CMDS = {
   papers [tab]         paper radar (${TABS.map(t => t.k).join(", ")})
   time                 every clock we have
   tour | stop          live tour
-  whoami | clear | exit
+  neofetch | date | theme amber|green|ice
+  whoami | clear | exit                (Tab completes)
 keys: 1-${F.length} frontiers · t tour · i ISS · esc overview · +/- zoom`,
   ls: a => a[0] === "frontiers" ? F.map((f, i) => `${i+1}  ${f.id.padEnd(8)} ${f.t}`).join("\n") : a[0] === "launches" ? (L.launches.slice(0, 10).map(l => `${tminus(new Date(l.net)).padEnd(18)} ${l.name}`).join("\n") || "no launch data") :
         a[0] === "layers" ? Object.entries(LAYERS).map(([k, v]) => `${on.has(k) ? "[x]" : "[ ]"} ${k.padEnd(8)} ${v.n}`).join("\n") : S.map(s => `${s[0].padEnd(10)} ${s[1]}`).join("\n"),
@@ -621,6 +679,12 @@ keys: 1-${F.length} frontiers · t tour · i ISS · esc overview · +/- zoom`,
   crew: () => (L.feeds?.crew || []).map(c => `${(c.agency || "").padEnd(10)} ${c.name}`).join("\n") || "no crew data yet",
   aurora: () => { on.has("aurora") ? on.delete("aurora") : on.add("aurora"); renderChips(); return `aurora layer ${on.has("aurora") ? "on" : "off"} · ${L.aurora.length} grid cells ≥5%${L.auroraT ? " · forecast for " + L.auroraT : ""}`; },
   news: a => (L.news.length ? L.news : (L.feeds?.news || [])).slice(0, +a[0] || 6).map(n => `• ${n.t}  [${n.site}]`).join("\n") || "no headlines",
+  theme: a => { const t = (a[0] || "").toLowerCase(); if (!["amber","green","ice","default"].includes(t)) return ["usage: theme amber|green|ice|default", "e"]; setAccent(t); renderAll(); return `phosphor set to ${t}`; },
+  date: () => new Date().toString(),
+  neofetch: () => { const mo = moon(Date.now()), k = L.kp.at(-1);
+    const art = ["      .-~~~-.     ", "    .' .:::. '.   ", "   / .:::::::. \\  ", "  | :::::::::::: | ", "  | '::::::::::' | ", "   \\  ':::::'  /  ", "    '.  ~~~  .'   ", "      '-...-'     "];
+    const info = ["matin@situation", "---------------", "OS: Earth (rev. 4.54 Gyr)", "Host: situation.imatin.dev", `Uptime: ${days("1958-03-29")} days of CO₂ data`, `Orbit: ISS ${L.issLive ? "tracked" : "approx."} · crew ${(L.feeds?.crew || []).length}`, `Sun: Kp ${k ? k[1] : "?"} · flare ${L.xray ? flareClass(L.xray.flux) : "?"}`, `Moon: ${phaseName(mo.elong)} ${Math.round(mo.k*100)}%`];
+    return art.map((l, i) => l + "  " + (info[i] || "")).join("\n"); },
   zoom: a => { setZoom(+a[0] || 1); return "zoom " + zoom.toFixed(2); },
   whoami: () => `matin — instructor @ Istanbul Medipol, olfactory neural interfaces & signal processing.\nhome: https://imatin.dev · lab: https://lab.imatin.dev`,
   sudo: () => ["nice try. this incident has been reported to /dev/null", "e"],
@@ -633,12 +697,92 @@ $("#tform").addEventListener("submit", e => { e.preventDefault(); const line = t
   const [cmd, ...args] = line.split(/\s+/), fn = CMDS[cmd.toLowerCase()];
   if (!fn) return out(`zsh: command not found: ${esc(cmd)}. try help`, "e");
   const r = fn(args); if (r == null) return; Array.isArray(r) ? out(esc(r[0]), r[1]) : out(esc(r)); });
+tin.addEventListener("keydown", e => { if (e.key !== "Tab") return; e.preventDefault();
+  const parts = tin.value.split(/\s+/), last = (parts.at(-1) || "").toLowerCase();
+  const pool = parts.length === 1 ? Object.keys(CMDS) : parts[0] === "goto" ? S.map(x => x[0]) : parts[0] === "frontier" ? F.map(f => f.id) : parts[0] === "layer" ? Object.keys(LAYERS) : parts[0] === "papers" ? TABS.map(t => t.k) : parts[0] === "theme" ? ["amber","green","ice","default"] : [];
+  const hits = pool.filter(x => x.startsWith(last)); if (hits.length === 1){ parts[parts.length-1] = hits[0]; tin.value = parts.join(" ") + " "; } else if (hits.length > 1) out(esc(hits.join("  ")), "c"); });
 tin.addEventListener("keydown", e => { if (e.key === "ArrowUp" && hi > 0){ tin.value = hist[--hi]; e.preventDefault(); } else if (e.key === "ArrowDown"){ hi = Math.min(hist.length, hi+1); tin.value = hist[hi] || ""; } });
 
+/* ---------- scroll experience ---------- */
+// 1) altitude rail: page progress mapped from the ground to the Moon (log scale), with section ticks
+const SECS = [["globe","GLOBE"],["live","LIVE DESK"],["sun","THE SUN"],["papers","PAPER RADAR"],["frontiers","FRONTIERS"]];
+const ORBIT = [[0,"surface"],[100,"Kármán line"],[420,"ISS / LEO"],[2000,"LEO ceiling"],[20200,"GPS / MEO"],[35786,"GEO"],[384400,"the Moon"]];
+const altAt = p => p <= 0 ? 0 : Math.round(Math.pow(10, p*Math.log10(384401)) - 1);
+function layoutRail(){
+  const H = document.documentElement.scrollHeight - innerHeight;
+  $("#rticks").innerHTML = SECS.map(([id, n]) => { const el = document.getElementById(id); if (!el) return ""; const p = Math.min(1, Math.max(0, (el.getBoundingClientRect().top + scrollY - 60)/H));
+    return `<a href="#${id}" data-warp style="top:${(p*100).toFixed(1)}%" aria-label="${n}"><span>${n} </span>—</a>`; }).join("");
+}
+function onScroll(){
+  const H = document.documentElement.scrollHeight - innerHeight, p = H > 0 ? Math.min(1, scrollY/H) : 0;
+  document.documentElement.style.setProperty("--sp", (p*100).toFixed(2) + "%");
+  $("#rfill").style.setProperty("--p", (p*100).toFixed(2) + "%");
+  const a = altAt(p), zone = [...ORBIT].reverse().find(o => a >= o[0]);
+  $("#ralt").innerHTML = `ALT <b>${a.toLocaleString("en-US")} km</b><br>${zone ? zone[1] : ""}`;
+  let cur = SECS[0][0]; for (const [id] of SECS){ const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < innerHeight*.45) cur = id; }
+  document.querySelectorAll("#rticks a").forEach(x => x.classList.toggle("on", x.getAttribute("href") === "#" + cur));
+}
+addEventListener("scroll", onScroll, {passive:true});
+const railRO = new ResizeObserver(() => { layoutRail(); onScroll(); }); railRO.observe(document.body);
+
+// 2) warp jump: section links fire a hyperspace streak burst, then land on the section
+const warp = $("#warp"), wctx = warp.getContext("2d");
+function warpTo(id){
+  const el = document.getElementById(id); if (!el) return;
+  if (reduce){ el.scrollIntoView(); return; }
+  const dp = Math.min(devicePixelRatio || 1, 2); warp.width = innerWidth*dp; warp.height = innerHeight*dp; wctx.setTransform(dp,0,0,dp,0,0);
+  const cx = innerWidth/2, cy = innerHeight/2, N = 220, st = Array.from({length:N}, () => [Math.random()*Math.PI*2, Math.random()*.25, .4 + Math.random()]);
+  const t0 = performance.now(), dur = 720; let jumped = false;
+  const acc = css("--acc");
+  (function f(now){
+    const k = Math.min(1, (now - t0)/dur), e = k < .5 ? k*2 : (1-k)*2;
+    warp.style.opacity = e.toFixed(2); wctx.clearRect(0, 0, innerWidth, innerHeight);
+    wctx.fillStyle = `rgba(4,7,14,${(e*.85).toFixed(2)})`; wctx.fillRect(0, 0, innerWidth, innerHeight);
+    for (const [a, r0, v] of st){ const r1 = (r0 + k*v*1.6)*Math.hypot(cx, cy), r2 = r1*(1 - .25*e*v);
+      wctx.strokeStyle = Math.random() < .15 ? acc : "rgba(200,220,255,.75)"; wctx.lineWidth = 1 + v;
+      wctx.beginPath(); wctx.moveTo(cx + Math.cos(a)*r2, cy + Math.sin(a)*r2); wctx.lineTo(cx + Math.cos(a)*r1, cy + Math.sin(a)*r1); wctx.stroke(); }
+    if (k > .5 && !jumped){ jumped = true; document.documentElement.style.scrollBehavior = "auto"; el.scrollIntoView(); document.documentElement.style.scrollBehavior = ""; }
+    if (k < 1) requestAnimationFrame(f); else { warp.style.opacity = 0; wctx.clearRect(0, 0, innerWidth, innerHeight); }
+  })(t0);
+}
+document.addEventListener("click", e => { const a = e.target.closest(".secnav a, #rticks a"); if (!a) return; const id = a.getAttribute("href").slice(1); e.preventDefault(); warpTo(id); });
+
+// 3) reveals: cards rise out of the dark with a stagger; section titles decode like a terminal
+const revealIO = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting){ en.target.classList.add("in"); revealIO.unobserve(en.target); } }, {rootMargin:"0px 0px -8% 0px"});
+function armReveals(root = document){
+  root.querySelectorAll(".desk > .card, .desk > .stack, .fcard, .plist li, .radar").forEach((el, i) => { if (el.classList.contains("reveal")) return; el.classList.add("reveal"); el.style.setProperty("--d", (i % 4)*70 + "ms"); revealIO.observe(el); });
+}
+const GLYPHS = "!<>-_\\/[]{}=+*^?#01";
+const scrambleIO = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting){ scrambleIO.unobserve(en.target); if (reduce) continue;
+  const el = en.target, txt = el.textContent; let f = 0; const total = 26;
+  const iv = setInterval(() => { f++; el.textContent = [...txt].map((ch, i) => ch === " " || i < (f/total)*txt.length ? ch : GLYPHS[(Math.random()*GLYPHS.length)|0]).join(""); if (f >= total){ clearInterval(iv); el.textContent = txt; } }, 28); } }, {threshold:.6});
+document.querySelectorAll(".band h2").forEach(h => scrambleIO.observe(h));
+const revealMO = new MutationObserver(() => armReveals()); revealMO.observe(document.querySelector(".desk").parentNode.parentNode, {childList:true, subtree:true});
+
 /* ---------- boot ---------- */
-renderChips(); renderDesk(); renderPapers(); home(); size(); tick();
+(function boot(){
+  let seen = false; try { seen = sessionStorage.getItem("booted") === "1"; sessionStorage.setItem("booted", "1"); } catch {}
+  if (seen || reduce) return;
+  const el = $("#boot"), log = $("#bootlog"); el.hidden = false;
+  const lines = [], put = h => { lines.push(h); log.innerHTML = lines.join("\n"); };
+  const done = () => { if (el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.hidden = true, 550); };
+  addEventListener("keydown", done, {once:true}); el.addEventListener("click", done);
+  put(`<span class="hl">SCIENCE SITUATION ROOM</span> v3 · situation.imatin.dev`);
+  put(`<span class="wait">${new Date().toISOString()} · JD ${jd(Date.now()).toFixed(4)}</span>`);
+  put(`[ <span class="ok">ok</span> ] land mask ........ ${land.length} cells`);
+  put(`[ <span class="ok">ok</span> ] facilities ....... ${S.length} · frontiers ${F.length}`);
+  put(`[ <span class="ok">ok</span> ] ephemeris ........ sun ${sun(Date.now()).lat.toFixed(1)}° · moon ${Math.round(moon(Date.now()).k*100)}%`);
+  const checks = [["USGS seismic", () => L.quakes.length], ["NOAA SWPC", () => L.kp.length || L.xray], ["OVATION aurora", () => L.aurora.length], ["ISS telemetry", () => L.issLive], ["feed snapshot", () => L.feeds?.generated], ["spaceflight news", () => L.news.length]];
+  const base = lines.length; checks.forEach(([n]) => put(`[ <span class="wait">..</span> ] ${n.padEnd(17, ".")} linking`));
+  const t0 = Date.now(), iv = setInterval(() => {
+    checks.forEach(([n, f], i) => { lines[base+i] = f() ? `[ <span class="ok">ok</span> ] ${n.padEnd(17, ".")} online` : Date.now()-t0 > 2200 ? `[<span class="bad">warn</span>] ${n.padEnd(17, ".")} no signal, using fallback` : lines[base+i]; });
+    log.innerHTML = lines.join("\n");
+    if (checks.every(([, f]) => f()) || Date.now()-t0 > 2600){ clearInterval(iv); log.innerHTML += `\n\n<span class="hl">&gt; monitoring the situation_</span>`; setTimeout(done, 650); }
+  }, 120);
+})();
+renderChips(); renderDesk(); renderPapers(); home(); size(); tick(); ribbon(); armReveals(); layoutRail(); onScroll();
 const h0 = location.hash.slice(1); if (F.some(f => f.id === h0)) showFront(h0);
-setInterval(tick, 1000);
+setInterval(tick, 1000); setInterval(ribbon, 5000);
 requestAnimationFrame(frame);
 renderSDO(); loadFeeds(); loadQuakes(); loadKp(); loadISS(); loadAurora(); loadSpaceWeather(); loadNews();
 setInterval(loadISS, 5000); setInterval(loadQuakes, 5*60e3); setInterval(loadKp, 15*60e3); setInterval(loadFeeds, 30*60e3);

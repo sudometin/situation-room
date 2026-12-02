@@ -8,17 +8,20 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'%3E%3Ccircle cx='13' cy='13' r='11' fill='%23060a13' stroke='%23ffe9a8' stroke-width='1.6'/%3E%3Cellipse cx='13' cy='13' rx='11' ry='4.2' fill='none' stroke='%238fb8ff' stroke-width='1.2' transform='rotate(-25 13 13)'/%3E%3Ccircle cx='13' cy='13' r='2.6' fill='%23ffe9a8'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/app.css?v=3">
 </head><body>
+<div class="boot mono" id="boot" hidden><div class="bootin"><pre id="bootlog"></pre><span class="bootskip">click or press any key to skip</span></div></div>
 <div class="topbar"><div class="clock mono" id="clock" aria-label="Clocks"></div><nav class="secnav" aria-label="Sections"><a href="#globe">Globe</a><a href="#live">Live</a><a href="#sun">Sun</a><a href="#papers">Papers</a><a href="#frontiers">Frontiers</a></nav></div>
 <header>
   <a class="brand" href="./" aria-label="Science Situation Room home"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#ffe9a8" stroke-width="1.6"/><ellipse cx="13" cy="13" rx="11" ry="4.2" fill="none" stroke="#8fb8ff" stroke-width="1.2" transform="rotate(-25 13 13)"/><circle cx="13" cy="13" r="2.6" fill="#ffe9a8"/></svg><span>Science Situation Room</span></a>
   <div class="chips" id="chips" role="group" aria-label="Map layers"></div>
   <div class="hbtns"><button class="termbtn mono" id="termbtn" aria-label="Open terminal">&gt;_</button><button class="tour" id="tour" aria-pressed="false">Live tour</button></div>
 </header>
+<div class="ribbon mono scroll" id="ribbon" aria-label="Live numbers"></div>
 <main id="globe">
   <div class="stage" id="stage" aria-label="Interactive globe. Drag to rotate, tap a light for details.">
     <canvas id="cv"></canvas>
+    <i class="hud tl"></i><i class="hud tr"></i><i class="hud bl"></i><i class="hud br"></i>
     <div class="hudbar"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom">⟲</button></div>
     <div class="readout mono" id="readout"></div>
     <div class="legend">Drag to rotate · tap a light · press <kbd>`</kbd> for the terminal</div>
@@ -27,6 +30,7 @@
 </main>
 
 <section class="band" id="live">
+  <div class="sec mono">// 02 — live desk</div>
   <h2>Live desk</h2>
   <p class="lede">The planet right now: what's about to launch, who's up there, what the Sun is doing, what just shook and what's flying past us today.</p>
   <div class="desk">
@@ -57,18 +61,22 @@
 </section>
 
 <section class="band alt" id="papers">
-  <div class="phead"><div><h2>Paper radar</h2><p class="lede">Fresh preprints and papers, refreshed every few hours. Heavy on brains and noses, with some sky and qubits.</p></div>
+  <div class="phead"><div><div class="sec mono">// 03 — paper radar</div><h2>Paper radar</h2><p class="lede">Fresh preprints and papers, refreshed every few hours. Heavy on brains and noses, with some sky and qubits.</p></div>
   <label class="search"><span class="vh">Filter papers</span><input id="pq" type="search" placeholder="Filter: grep titles & authors" autocomplete="off"></label></div>
   <div class="tabs scroll" role="tablist" id="ptabs"></div>
-  <ol class="plist" id="plist"></ol>
+  <div class="pwrap"><div class="radar"><svg id="radar" viewBox="-110 -110 220 220" role="img" aria-label="Radar of recent papers: distance from centre is age in days"></svg><div class="sweep" aria-hidden="true"></div><p class="note mono" id="radarcap"></p></div>
+  <ol class="plist" id="plist"></ol></div>
 </section>
 
 <section class="band" id="frontiers">
+  <div class="sec mono">// 04 — frontiers</div>
   <h2>Seven frontiers, one planet</h2>
   <p class="lede">Each briefing tracks a scientific race the way a newsroom tracks a crisis: the instruments involved, the days since the breakthrough, and what still stands between us and the finish line.</p>
   <div class="grid" id="briefs"></div>
 </section>
 
+<nav class="rail mono" id="rail" aria-label="Altitude rail: section progress"><div class="rtrack"><i id="rfill"></i></div><div id="rticks"></div><div class="ralt" id="ralt"></div></nav>
+<canvas class="warp" id="warp" aria-hidden="true"></canvas>
 <div class="ticker" aria-label="Feed"><div id="tick"></div></div>
 <footer>
   <div><b>Science Situation Room</b> by <a href="https://imatin.dev">Matin Hassanloo</a> · <a href="https://lab.imatin.dev">lab</a> · <a href="https://github.com/sudometin">github</a></div>
@@ -84,5 +92,5 @@
   </div>
 </div>
 <script src="assets/land.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=3"></script>
 </body></html>
