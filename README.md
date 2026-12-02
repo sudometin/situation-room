@@ -2,7 +2,7 @@
 
 > POV: you are monitoring the situation, but it's science.
 
-A live, nerdy dashboard for science, built around a dotted 3D globe:
+A live dashboard for science, built around a dotted 3D globe:
 
 - **Globe** with 42 research facilities and spaceports, a real-time day/night line, and the subsolar point.
 - **Live layers:** ISS position and ground track, USGS earthquakes, and upcoming launches pinned to their pads.
