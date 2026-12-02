@@ -1,0 +1,36 @@
+name: Refresh feeds
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"   # every 3 hours, off the busy top of the hour
+  workflow_dispatch:          # "Run workflow" button for a manual refresh
+
+permissions:
+  contents: write
+
+concurrency:
+  group: feeds
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch feeds
+        env:
+          NASA_API_KEY: ${{ secrets.NASA_API_KEY }}
+          LL2_API_KEY: ${{ secrets.LL2_API_KEY }}
+        run: python scripts/fetch_feeds.py
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- data/feeds.json; then echo "no changes"; exit 0; fi
+          git config user.name "situation-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/feeds.json
+          git commit -m "data: refresh feeds $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push
