@@ -243,13 +243,19 @@ def apod_page():
     nav = re.compile(r"suggested searches|explore search|astronomy picture of the day|^apod\b|nasa science|news & events", re.I)
     heads = [(h.start(), strip(h.group(1))) for h in re.finditer(r"<h[1-3][^>]*>(.*?)</h[1-3]>", page, re.S | re.I)]
     heads = [(p_, t) for p_, t in heads if t and not nav.search(t) and len(t) < 160]
-    before = [t for p_, t in heads if p_ < pos]
-    after = [t for p_, t in heads if p_ > pos]
-    title = before[-1] if before else (after[0] if after else None)
+    # the image's alt text is the most reliable title; otherwise the heading nearest the APOD date
+    tag = page[page.rfind("<", 0, pos):page.find(">", pos) + 1]
+    am = re.search(r'alt="([^"]{6,200})"', tag)
+    alt = strip(am.group(1)) if am else ""
+    dm = re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}", page[max(0, pos - 20000):pos + 20000])
+    dpos = (max(0, pos - 20000) + dm.start()) if dm else pos
+    near = sorted(heads, key=lambda h: abs(h[0] - dpos))
+    title = alt if alt and not re.search(r"\.(jpe?g|png)$|^image", alt, re.I) else (near[0][1] if near else None)
     m = re.search(r"(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}", page)
     date = dt.datetime.strptime(m.group(0), "%B %d, %Y").date().isoformat() if m else TODAY.isoformat()
     paras = [strip(x.group(1)) for x in re.finditer(r"<p[^>]*>(.*?)</p>", page[pos:], re.S | re.I)]
     expl = next((t for t in paras if len(t) > 120 and not nav.search(t[:60])), "")
+    expl = re.sub(r"^Explanation:\s*", "", expl)
     cm = re.search(r"Credit[^<]{0,40}</[^>]+>\s*(?:<[^>]+>\s*)*(.{3,300}?)</(?:td|p|div|span)>", page, re.S | re.I)
     if not title:
         raise ValueError("APOD title not found")
