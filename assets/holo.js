@@ -57,44 +57,14 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
   const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
   const G = '01<>/\\[]{}=+*#$%&ABCDEF∆λΣΞΨΩ';
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  // decoder v2: every character resolves on its own eased schedule (left-biased, jittered), glyphs tick at ~16 Hz
-  // rather than every frame, stand-ins keep the character's case so widths barely move, and the box is height-locked
-  // so lines never jump while it decodes.
-  const UP = 'ABCDEFGHKMNPRSTUVXYZ', LO = 'abcdeghkmnopqrsuvxyz', DG = '0123456789', SY = '#%&*+=<>/\\';
-  const stand = (c) => /[A-Z]/.test(c) ? UP : /[a-z]/.test(c) ? LO : /[0-9]/.test(c) ? DG : SY;
-  function scrambleNode(el, total = 22, step = 30) {
-    if (reduce || el.dataset.hcBusy) return; el.dataset.hcBusy = 1;
-    const nodes = []; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.nodeValue.trim()) nodes.push([w.currentNode, w.currentNode.nodeValue]);
-    const len = nodes.reduce((n, [, t]) => n + t.length, 0) || 1, dur = Math.min(1100, Math.max(520, total * step * 1.3 + len * 9));
-    let k = 0; const plan = nodes.map(([n, t]) => [n, t, [...t].map((c) => { const p = k++ / len; return { c, at: (p * .62 + Math.random() * .38) * dur, g: c, pool: stand(c) }; })]);
-    const h = el.offsetHeight; if (getComputedStyle(el).display !== 'inline') el.style.minHeight = h + 'px';
-    const t0 = performance.now(); let lastTick = 0;
-    const frame = (now) => {
-      const t = now - t0, tick = now - lastTick > 60; if (tick) lastTick = now;
-      let done = true;
-      for (const [n, , chars] of plan) {
-        let out = '';
-        for (const ch of chars) {
-          if (/\s/.test(ch.c) || !/[A-Za-z0-9]/.test(ch.c) || t >= ch.at) { out += ch.c; continue; }
-          done = false;
-          if (t < ch.at - dur * .5) { out += ch.c; continue; } // not its turn yet: a noise band sweeps through, text stays readable
-          if (tick) ch.g = ch.pool[(Math.random() * ch.pool.length) | 0];
-          out += ch.g;
-        }
-        if (n.nodeValue !== out) n.nodeValue = out;
-      }
-      if (done || t > dur + 80) { for (const [n, t] of nodes) n.nodeValue = t; el.style.minHeight = ''; delete el.dataset.hcBusy; return; }
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-  }
+  // headings no longer scramble: they rise into place (fade, lift, blur to sharp). Pure CSS transition, no text rewriting.
+  function scrambleNode(el) { if (reduce || el.dataset.hcBusy) return; el.dataset.hcBusy = 1; el.classList.add('h-rev'); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in'))); }
   window.holoScramble = scrambleNode;
   // headings decrypt the first time they enter view (pages that already scramble mark theirs data-scr)
-  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { scrambleNode(e.target); io.unobserve(e.target); } }, { threshold: .5 });
-  const arm = () => document.querySelectorAll('main h1:not([data-scr]):not([data-hc]), main h2:not([data-scr]):not([data-hc])').forEach((h) => { h.dataset.hc = 1; if (!h.closest('[data-no-hc]')) io.observe(h); });
+  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }, { threshold: .25, rootMargin: '0px 0px -8% 0px' });
+  const arm = () => document.querySelectorAll('main h1:not([data-scr]):not([data-hc]), main h2:not([data-scr]):not([data-hc])').forEach((h) => { h.dataset.hc = 1; if (reduce || h.closest('[data-no-hc]') || h.getBoundingClientRect().top < innerHeight) return; h.classList.add('h-rev'); io.observe(h); });
   arm(); new MutationObserver(arm).observe(document.body, { childList: true, subtree: true });
   // nav links flicker-decrypt on hover
-  if (fine) document.addEventListener('pointerover', (e) => { const a = e.target.closest?.('nav a, header a, .h-cx'); if (a && !a.closest('[data-no-hc]') && !a.contains(e.relatedTarget)) scrambleNode(a, 10, 26); });
 
   const enc = new TextEncoder();
   const hex = (s) => [...enc.encode(s)].map((b) => b.toString(16).padStart(2, '0')).join(' ');
@@ -103,20 +73,6 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
   const rot = (s, n) => s.replace(/[a-z]/gi, (c) => { const a = c <= 'Z' ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - a + n + 26) % 26 + a); });
   const sha = async (s) => { try { const d = await crypto.subtle.digest('SHA-256', enc.encode(s)); return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join(''); } catch { return 'needs https'; } };
 
-  // selection decoder
-  if (fine) {
-    const tip = document.createElement('div'); tip.className = 'hc-sel h-glass quiet'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip);
-    let t = 0;
-    document.addEventListener('selectionchange', () => { clearTimeout(t); t = setTimeout(() => {
-      const s = getSelection(), txt = s ? String(s).trim() : '';
-      if (!txt || txt.length > 64 || !s.rangeCount || document.activeElement?.matches?.('input,textarea')) { tip.classList.remove('on'); return; }
-      const r = s.getRangeAt(0).getBoundingClientRect(); if (!r.width && !r.height) { tip.classList.remove('on'); return; }
-      tip.innerHTML = `<div><b>HEX</b><span>${esc(hex(txt).slice(0, 120))}${hex(txt).length > 120 ? '…' : ''}</span></div><div><b>B64</b><span>${esc(b64(txt))}</span></div><div><b>ROT13</b><span>${esc(rot(txt, 13))}</span></div>`;
-      tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, r.left)) + 'px';
-      tip.style.top = (r.top > 140 ? r.top - tip.offsetHeight - 10 : r.bottom + 10) + 'px';
-      tip.classList.add('on');
-    }, 160); });
-  }
 
   // Cipher Desk: a two-ring Caesar dial that turns with scroll; click opens a live encoder
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -199,4 +155,39 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
   word.addEventListener('pointermove', (e) => { const r = word.getBoundingClientRect(); mx = e.clientX - r.left; my = e.clientY - r.top; });
   word.addEventListener('pointerleave', () => { mx = my = -1e4; });
   (document.fonts?.ready || Promise.resolve()).then(build); new ResizeObserver(build).observe(word);
+})();
+
+// ================= MH//OS · interface sound: a soft synthesized tick on clicks (toggle in the footer) =================
+(() => {
+  if (window.__mhSound) return; window.__mhSound = true;
+  let on = true; try { on = localStorage.getItem('mh.sound') !== '0'; } catch {}
+  let ac = null;
+  const tick = (kind = 'click') => {
+    if (!on) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+      const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+      o.type = 'sine'; const hi = kind === 'toggle' ? 1320 : 1900, lo = kind === 'toggle' ? 660 : 880;
+      o.frequency.setValueAtTime(hi, t); o.frequency.exponentialRampToValueAtTime(lo, t + .05);
+      f.type = 'lowpass'; f.frequency.value = 3200;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(kind === 'toggle' ? .05 : .035, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .09);
+      o.connect(f); f.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .1);
+      // a breath of filtered noise for the "key" texture
+      const n = ac.createBufferSource(), b = ac.createBuffer(1, ac.sampleRate * .03, ac.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+      const ng = ac.createGain(), nf = ac.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 2400; ng.gain.value = .02;
+      n.buffer = b; n.connect(nf); nf.connect(ng); ng.connect(ac.destination); n.start(t);
+    } catch {}
+  };
+  window.mhTick = tick;
+  document.addEventListener('pointerdown', (e) => { if (e.button === 0 && e.target.closest?.('a,button,[role=tab],[data-i],.mail,summary,label')) tick(); }, { passive: true });
+  // footer toggle
+  const mount = () => {
+    const meta = document.querySelector('.mh-meta'); if (!meta || meta.querySelector('.mh-snd')) return;
+    const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'mh-snd';
+    const paint = () => { bt.textContent = `sound ${on ? 'on' : 'off'}`; bt.setAttribute('aria-pressed', String(on)); };
+    bt.addEventListener('click', () => { on = !on; try { localStorage.setItem('mh.sound', on ? '1' : '0'); } catch {} paint(); if (on) tick('toggle'); });
+    paint(); meta.appendChild(bt);
+  };
+  mount(); if (!document.querySelector('.mh-snd')) { const mo = new MutationObserver(() => { mount(); if (document.querySelector('.mh-snd')) mo.disconnect(); }); mo.observe(document.body, { childList: true, subtree: true }); }
 })();
