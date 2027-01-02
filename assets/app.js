@@ -755,26 +755,28 @@ function armReveals(root = document){
 // section headings: the shared kit (holo.js) glides them in; no text rewriting here
 const revealMO = new MutationObserver(() => armReveals()); revealMO.observe(document.querySelector(".desk").parentNode.parentNode, {childList:true, subtree:true});
 
-/* ---------- boot ---------- */
+/* ---------- boot: the shared MH//OS loader, driven by the live feeds ---------- */
 (function boot(){
   let seen = false; try { seen = sessionStorage.getItem("booted") === "1"; sessionStorage.setItem("booted", "1"); } catch {}
   if (seen || reduce) return;
-  const el = $("#boot"), log = $("#bootlog"); el.hidden = false;
-  const lines = [], put = h => { lines.push(h); log.innerHTML = lines.join("\n"); };
-  const done = () => { if (el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.hidden = true, 550); };
+  const el = $("#boot"), n = $("#boot-n"), t = $("#boot-t"), bar = $("#boot-b"); el.hidden = false;
+  let out = false;
+  const done = () => { if (out) return; out = true; el.classList.add("out"); setTimeout(() => el.hidden = true, 950); };
   addEventListener("keydown", done, {once:true}); el.addEventListener("click", done);
-  put(`<span class="hl">SCIENCE SITUATION ROOM</span> v3 · situation.imatin.dev`);
-  put(`<span class="wait">${new Date().toISOString()} · JD ${jd(Date.now()).toFixed(4)}</span>`);
-  put(`[ <span class="ok">ok</span> ] land mask ........ ${land.length} cells`);
-  put(`[ <span class="ok">ok</span> ] facilities ....... ${S.length} · frontiers ${F.length}`);
-  put(`[ <span class="ok">ok</span> ] ephemeris ........ sun ${sun(Date.now()).lat.toFixed(1)}° · moon ${Math.round(moon(Date.now()).k*100)}%`);
-  const checks = [["USGS seismic", () => L.quakes.length], ["NOAA SWPC", () => L.kp.length || L.xray], ["OVATION aurora", () => L.aurora.length], ["ISS telemetry", () => L.issLive], ["feed snapshot", () => L.feeds?.generated], ["spaceflight news", () => L.news.length]];
-  const base = lines.length; checks.forEach(([n]) => put(`[ <span class="wait">..</span> ] ${n.padEnd(17, ".")} linking`));
-  const t0 = Date.now(), iv = setInterval(() => {
-    checks.forEach(([n, f], i) => { lines[base+i] = f() ? `[ <span class="ok">ok</span> ] ${n.padEnd(17, ".")} online` : Date.now()-t0 > 2200 ? `[<span class="bad">warn</span>] ${n.padEnd(17, ".")} no signal, using fallback` : lines[base+i]; });
-    log.innerHTML = lines.join("\n");
-    if (checks.every(([, f]) => f()) || Date.now()-t0 > 2600){ clearInterval(iv); log.innerHTML += `\n\n<span class="hl">&gt; monitoring the situation_</span>`; setTimeout(done, 650); }
-  }, 120);
+  const checks = [["seismic network", () => L.quakes.length], ["space weather", () => L.kp.length || L.xray], ["aurora oval", () => L.aurora.length], ["ISS telemetry", () => L.issLive], ["paper radar", () => L.feeds?.generated]];
+  const t0 = performance.now(); let shown = 0;
+  const step = (now) => {
+    if (out) return;
+    const el_ = now - t0, ok = checks.filter(([, f]) => f()).length;
+    const target = Math.min(100, Math.max(el_ / 24, ok / checks.length * 100 * Math.min(1, el_ / 900)));   // real progress, never faster than ~0.9 s
+    shown += (target - shown) * .12;
+    n.textContent = String(Math.round(shown)).padStart(3, "0"); bar.style.width = shown.toFixed(1) + "%";
+    const next = checks.find(([, f]) => !f());
+    t.textContent = shown > 97 ? "monitoring the situation" : next && el_ < 2400 ? `linking ${next[0]}` : "acquiring the planet";
+    if (shown > 99.4 || el_ > 3200) { n.textContent = "100"; bar.style.width = "100%"; t.textContent = "monitoring the situation"; setTimeout(done, 280); return; }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 })();
 renderChips(); renderDesk(); renderPapers(); home(); size(); tick(); ribbon(); armReveals(); layoutRail(); onScroll();
 const h0 = location.hash.slice(1); if (F.some(f => f.id === h0)) showFront(h0);
