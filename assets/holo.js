@@ -18,7 +18,7 @@ vec3 film(float x){return .55+.45*cos(6.2831*(x+vec3(0.,.33,.67)));}
 void main(){vec2 p=(gl_FragCoord.xy-.5*r)/r.y;vec2 mm=(m-.5)*vec2(r.x/r.y,1.);
 float q=fbm(p*1.3+vec2(t*.018,-t*.013)+s*.0004);float w=fbm(p*2.1+q*2.2-vec2(t*.03,0.));
 float d=length(p-mm);float ribbon=smoothstep(.56,.86,w)*(.45+.9*exp(-d*d*2.2));
-vec3 c=film(w*1.7+q+t*.015)*ribbon*.2;
+vec3 c=film(w*1.7+q+t*.015)*ribbon*.11;
 c+=vec3(.55,.75,1.)*exp(-d*d*9.)*.06;
 c*=1.-smoothstep(.55,1.25,length(p*vec2(.8,1.)));
 c+=(h(gl_FragCoord.xy+fract(t))-.5)*.018;
@@ -57,11 +57,36 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
   const fine = matchMedia('(hover:hover) and (pointer:fine)').matches;
   const G = '01<>/\\[]{}=+*#$%&ABCDEF∆λΣΞΨΩ';
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // decoder v2: every character resolves on its own eased schedule (left-biased, jittered), glyphs tick at ~16 Hz
+  // rather than every frame, stand-ins keep the character's case so widths barely move, and the box is height-locked
+  // so lines never jump while it decodes.
+  const UP = 'ABCDEFGHKMNPRSTUVXYZ', LO = 'abcdeghkmnopqrsuvxyz', DG = '0123456789', SY = '#%&*+=<>/\\';
+  const stand = (c) => /[A-Z]/.test(c) ? UP : /[a-z]/.test(c) ? LO : /[0-9]/.test(c) ? DG : SY;
   function scrambleNode(el, total = 22, step = 30) {
     if (reduce || el.dataset.hcBusy) return; el.dataset.hcBusy = 1;
     const nodes = []; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (w.currentNode.nodeValue.trim()) nodes.push([w.currentNode, w.currentNode.nodeValue]);
-    let f = 0; const iv = setInterval(() => { f++; for (const [n, t] of nodes) n.nodeValue = [...t].map((c, i) => /\s/.test(c) || i < (f / total) * t.length ? c : G[(Math.random() * G.length) | 0]).join('');
-      if (f >= total) { clearInterval(iv); for (const [n, t] of nodes) n.nodeValue = t; delete el.dataset.hcBusy; } }, step);
+    const len = nodes.reduce((n, [, t]) => n + t.length, 0) || 1, dur = Math.min(1100, Math.max(520, total * step * 1.3 + len * 9));
+    let k = 0; const plan = nodes.map(([n, t]) => [n, t, [...t].map((c) => { const p = k++ / len; return { c, at: (p * .62 + Math.random() * .38) * dur, g: c, pool: stand(c) }; })]);
+    const h = el.offsetHeight; if (getComputedStyle(el).display !== 'inline') el.style.minHeight = h + 'px';
+    const t0 = performance.now(); let lastTick = 0;
+    const frame = (now) => {
+      const t = now - t0, tick = now - lastTick > 60; if (tick) lastTick = now;
+      let done = true;
+      for (const [n, , chars] of plan) {
+        let out = '';
+        for (const ch of chars) {
+          if (/\s/.test(ch.c) || !/[A-Za-z0-9]/.test(ch.c) || t >= ch.at) { out += ch.c; continue; }
+          done = false;
+          if (t < ch.at - dur * .5) { out += ch.c; continue; } // not its turn yet: a noise band sweeps through, text stays readable
+          if (tick) ch.g = ch.pool[(Math.random() * ch.pool.length) | 0];
+          out += ch.g;
+        }
+        if (n.nodeValue !== out) n.nodeValue = out;
+      }
+      if (done || t > dur + 80) { for (const [n, t] of nodes) n.nodeValue = t; el.style.minHeight = ''; delete el.dataset.hcBusy; return; }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   }
   window.holoScramble = scrambleNode;
   // headings decrypt the first time they enter view (pages that already scramble mark theirs data-scr)
@@ -97,7 +122,7 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const dial = document.createElement('button'); dial.type = 'button'; dial.className = 'hc-dial'; dial.setAttribute('aria-label', 'Open the Cipher Desk'); dial.dataset.label = 'cipher desk';
   const ring = (r, cls) => `<g class="${cls}">${[...A].map((c, i) => { const a = i / 26 * Math.PI * 2 - Math.PI / 2; return `<text x="${(50 + Math.cos(a) * r).toFixed(2)}" y="${(50 + Math.sin(a) * r).toFixed(2)}" transform="rotate(${(i / 26 * 360).toFixed(1)} ${(50 + Math.cos(a) * r).toFixed(2)} ${(50 + Math.sin(a) * r).toFixed(2)})">${c}</text>`; }).join('')}</g>`;
-  dial.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="hcg" x1="0" x2="1"><stop offset="0" stop-color="#7EF0FF"/><stop offset=".5" stop-color="#B89CFF"/><stop offset="1" stop-color="#FF9ACB"/></linearGradient></defs><g id="hc-out">${ring(41, 'out')}</g>${ring(29, 'in')}<path class="mark" d="M50 3 L50 14"/><circle class="mark" cx="50" cy="50" r="18"/><text x="50" y="50" id="hc-n" style="font:600 10px var(--h-mono);fill:#EDEDF2;text-anchor:middle;dominant-baseline:central">0</text></svg>`;
+  dial.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="hcg" x1="0" x2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#9AA0AD"/><stop offset="1" stop-color="#E6E9EF"/></linearGradient></defs><g id="hc-out">${ring(41, 'out')}</g>${ring(29, 'in')}<path class="mark" d="M50 3 L50 14"/><circle class="mark" cx="50" cy="50" r="18"/><text x="50" y="50" id="hc-n" style="font:600 10px var(--h-mono);fill:#EDEDF2;text-anchor:middle;dominant-baseline:central">0</text></svg>`;
   document.body.appendChild(dial);
   const desk = document.createElement('div'); desk.className = 'hc-desk h-glass'; desk.hidden = true; desk.setAttribute('role', 'dialog'); desk.setAttribute('aria-label', 'Cipher Desk');
   desk.innerHTML = `<h4><b>CIPHER DESK</b><span id="hc-k">ROT-0</span></h4><textarea id="hc-in" spellcheck="false" aria-label="Text to encode">hello from the other side of the glass</textarea>
@@ -145,7 +170,7 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
 
   // dot matrix: sample the word from an offscreen canvas, draw each lit cell as a dot that shies from the cursor
   const ctx = word.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const HOLO = [[126, 240, 255], [184, 156, 255], [255, 154, 203], [255, 217, 138]];
+  const HOLO = [[255, 255, 255], [222, 226, 234], [200, 205, 215], [236, 238, 244]];
   let pts = [], W = 0, H = 0, DPR = 1, mx = -1e4, my = -1e4, vis = false, raf = 0;
   const build = () => {
     DPR = Math.min(devicePixelRatio || 1, 2); W = word.clientWidth; H = word.clientHeight; if (!W || !H) return;
