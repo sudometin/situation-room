@@ -18,7 +18,7 @@ vec3 film(float x){return .55+.45*cos(6.2831*(x+vec3(0.,.33,.67)));}
 void main(){vec2 p=(gl_FragCoord.xy-.5*r)/r.y;vec2 mm=(m-.5)*vec2(r.x/r.y,1.);
 float q=fbm(p*1.3+vec2(t*.018,-t*.013)+s*.0004);float w=fbm(p*2.1+q*2.2-vec2(t*.03,0.));
 float d=length(p-mm);float ribbon=smoothstep(.56,.86,w)*(.45+.9*exp(-d*d*2.2));
-vec3 c=film(w*1.7+q+t*.015)*ribbon*.11;
+vec3 c=film(w*1.7+q+t*.015)*ribbon*.15;
 c+=vec3(.55,.75,1.)*exp(-d*d*9.)*.06;
 c*=1.-smoothstep(.55,1.25,length(p*vec2(.8,1.)));
 c+=(h(gl_FragCoord.xy+fract(t))-.5)*.018;
@@ -122,7 +122,7 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const dial = document.createElement('button'); dial.type = 'button'; dial.className = 'hc-dial'; dial.setAttribute('aria-label', 'Open the Cipher Desk'); dial.dataset.label = 'cipher desk';
   const ring = (r, cls) => `<g class="${cls}">${[...A].map((c, i) => { const a = i / 26 * Math.PI * 2 - Math.PI / 2; return `<text x="${(50 + Math.cos(a) * r).toFixed(2)}" y="${(50 + Math.sin(a) * r).toFixed(2)}" transform="rotate(${(i / 26 * 360).toFixed(1)} ${(50 + Math.cos(a) * r).toFixed(2)} ${(50 + Math.sin(a) * r).toFixed(2)})">${c}</text>`; }).join('')}</g>`;
-  dial.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="hcg" x1="0" x2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#9AA0AD"/><stop offset="1" stop-color="#E6E9EF"/></linearGradient></defs><g id="hc-out">${ring(41, 'out')}</g>${ring(29, 'in')}<path class="mark" d="M50 3 L50 14"/><circle class="mark" cx="50" cy="50" r="18"/><text x="50" y="50" id="hc-n" style="font:600 10px var(--h-mono);fill:#EDEDF2;text-anchor:middle;dominant-baseline:central">0</text></svg>`;
+  dial.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="hcg" x1="0" x2="1"><stop offset="0" stop-color="#DDF5FF"/><stop offset=".5" stop-color="#C9C0F5"/><stop offset="1" stop-color="#F2C6DC"/></linearGradient></defs><g id="hc-out">${ring(41, 'out')}</g>${ring(29, 'in')}<path class="mark" d="M50 3 L50 14"/><circle class="mark" cx="50" cy="50" r="18"/><text x="50" y="50" id="hc-n" style="font:600 10px var(--h-mono);fill:#EDEDF2;text-anchor:middle;dominant-baseline:central">0</text></svg>`;
   document.body.appendChild(dial);
   const desk = document.createElement('div'); desk.className = 'hc-desk h-glass'; desk.hidden = true; desk.setAttribute('role', 'dialog'); desk.setAttribute('aria-label', 'Cipher Desk');
   desk.innerHTML = `<h4><b>CIPHER DESK</b><span id="hc-k">ROT-0</span></h4><textarea id="hc-in" spellcheck="false" aria-label="Text to encode">hello from the other side of the glass</textarea>
@@ -170,7 +170,7 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
 
   // dot matrix: sample the word from an offscreen canvas, draw each lit cell as a dot that shies from the cursor
   const ctx = word.getContext('2d'), reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const HOLO = [[255, 255, 255], [222, 226, 234], [200, 205, 215], [236, 238, 244]];
+  const HOLO = [[190, 236, 255], [206, 196, 246], [242, 198, 220], [244, 226, 188]];
   let pts = [], W = 0, H = 0, DPR = 1, mx = -1e4, my = -1e4, vis = false, raf = 0;
   const build = () => {
     DPR = Math.min(devicePixelRatio || 1, 2); W = word.clientWidth; H = word.clientHeight; if (!W || !H) return;
