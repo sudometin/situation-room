@@ -1,0 +1,91 @@
+/* HOLO//GLASS · shared design kit for imatin.dev, lab.imatin.dev, situation.imatin.dev
+   black glass, iridescent thin-film edges, foil sheen that follows the cursor, WebGL light behind. */
+@property --hang{syntax:'<angle>';inherits:false;initial-value:0deg}
+:root{
+  --h-bg:#000;--h-ink:#EDEDF2;--h-dim:#8C8C98;--h-faint:#4B4B55;
+  --h-line:rgba(255,255,255,.08);--h-line2:rgba(255,255,255,.14);
+  --h-glass:rgba(13,13,17,.56);--h-glass2:rgba(20,20,26,.7);
+  --h-ice:#9EE7FF;--h-vio:#B89CFF;--h-pink:#FF9ACB;--h-gold:#FFD98A;
+  --h-holo:linear-gradient(100deg,#7EF0FF 0%,#B89CFF 30%,#FF9ACB 58%,#FFD98A 80%,#7EF0FF 100%);
+  --h-edge:conic-gradient(from var(--hang),rgba(255,255,255,.06),rgba(126,240,255,.55),rgba(184,156,255,.5),rgba(255,154,203,.45),rgba(255,217,138,.42),rgba(255,255,255,.06) 60%,rgba(255,255,255,.06));
+  --h-sans:'Geist',Inter,system-ui,sans-serif;--h-mono:'Geist Mono','JetBrains Mono',ui-monospace,monospace;
+}
+@keyframes hspin{to{--hang:360deg}}
+@keyframes hshift{to{background-position:200% 50%}}
+#holo-bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;background:#000}
+.h-glass{position:relative;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 30px 80px -30px rgba(0,0,0,.9);border:1px solid transparent;border-radius:18px;background:linear-gradient(var(--h-glass),var(--h-glass)) padding-box,var(--h-edge) border-box;backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);animation:hspin 9s linear infinite}
+.h-glass.quiet{background:linear-gradient(var(--h-glass),var(--h-glass)) padding-box,linear-gradient(var(--h-line2),var(--h-line)) border-box;animation:none}
+.h-foil{--mx:50%;--my:50%;isolation:isolate;overflow:hidden}
+.h-foil::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;opacity:0;transition:opacity .35s;mix-blend-mode:color-dodge;
+  background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.22),transparent 38%),conic-gradient(from calc(var(--mxn,0) * 360deg) at var(--mx) var(--my),#7EF0FF33,#B89CFF33,#FF9ACB33,#FFD98A33,#7EF0FF33)}
+.h-foil:hover::after{opacity:1}
+.h-tilt{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s ease-out;transform-style:preserve-3d}
+.h-text{background:var(--h-holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:hshift 8s linear infinite}
+.h-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;font:500 11.5px var(--h-mono);color:var(--h-ink);border:1px solid transparent;background:linear-gradient(#0b0b0f,#0b0b0f) padding-box,var(--h-holo) border-box}
+.h-chip i{width:6px;height:6px;border-radius:50%;background:var(--h-ice);box-shadow:0 0 10px var(--h-ice)}
+.h-rule{height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent)}
+@media(prefers-reduced-motion:reduce){.h-glass,.h-text{animation:none}.h-tilt{transform:none}}
+
+/* ---------- cipher layer ---------- */
+.hc-dial{position:fixed;right:18px;bottom:18px;z-index:40;width:84px;height:84px;border-radius:50%;padding:0;cursor:pointer;opacity:0;transform:scale(.8);transition:opacity .5s,transform .5s;border:1px solid transparent;background:linear-gradient(#060609e6,#060609e6) padding-box,var(--h-edge) border-box;animation:hspin 9s linear infinite;backdrop-filter:blur(10px)}
+.hc-dial.on{opacity:1;transform:none}
+.hc-dial svg{width:100%;height:100%;display:block}
+.hc-dial text{font:600 6.4px var(--h-mono);fill:#8C8C98;text-anchor:middle;dominant-baseline:central}
+.hc-dial .in text{fill:#EDEDF2}
+.hc-dial .mark{fill:none;stroke:url(#hcg);stroke-width:1.2}
+.hc-dial:hover{transform:scale(1.06)}
+.hc-desk{position:fixed;right:18px;bottom:112px;z-index:41;width:min(380px,calc(100vw - 36px));padding:16px;font:12px/1.5 var(--h-mono);color:var(--h-ink)}
+.hc-desk[hidden]{display:none}
+.hc-desk h4{margin:0 0 10px;display:flex;justify-content:space-between;font:600 11px var(--h-mono);letter-spacing:.14em;color:var(--h-dim)}
+.hc-desk h4 b{background:var(--h-holo);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hc-desk textarea{width:100%;min-height:54px;resize:vertical;padding:10px;border-radius:10px;border:1px solid var(--h-line2);background:rgba(0,0,0,.5);color:var(--h-ink);font:16px var(--h-mono);outline:none}
+.hc-desk textarea:focus{border-color:rgba(158,231,255,.5)}
+.hc-desk dl{display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px 10px;margin:12px 0 0}
+.hc-desk dt{color:var(--h-dim)}
+.hc-desk dd{margin:0;overflow-wrap:anywhere;color:var(--h-ink)}
+.hc-desk dd.hk{background:var(--h-holo);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hc-desk .row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.hc-desk .row button{min-height:32px;min-width:32px;border-radius:8px;border:1px solid var(--h-line2);background:transparent;color:var(--h-ink);font:12px var(--h-mono);cursor:pointer}
+.hc-desk .row button:hover{border-color:rgba(158,231,255,.6)}
+.hc-sel{position:fixed;z-index:90;max-width:min(440px,90vw);padding:10px 12px;font:11.5px/1.55 var(--h-mono);color:var(--h-ink);pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
+.hc-sel.on{opacity:1;transform:none}
+.hc-sel b{color:var(--h-dim);font-weight:500;display:inline-block;width:50px}
+.hc-sel span{overflow-wrap:anywhere}
+@media(max-width:899px){.hc-dial,.hc-desk{display:none!important}}
+@media(prefers-reduced-motion:reduce){.hc-dial{animation:none}}
+
+.h-metal{background:linear-gradient(180deg,#FFFFFF 18%,#C9C9D2 60%,#8E8E9A 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* ================= MH//OS v6 · shared design language ================= */
+/* section header: 01 label ───── meta */
+.mh-sh{display:flex;align-items:center;gap:14px;font:500 12px/1 'Geist Mono',ui-monospace,monospace;text-transform:lowercase;letter-spacing:.02em;color:#8A8A96;margin:0 0 34px}
+.mh-sh>:first-child{background:var(--h-holo);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
+.mh-sh>:nth-child(2){color:#EDEDF2}
+.mh-sh .ln{flex:1;height:1px;min-width:24px;background:linear-gradient(90deg,rgba(255,255,255,.16),rgba(255,255,255,.04))}
+.mh-sh a{color:inherit;text-decoration:none}.mh-sh a:hover{color:#7EF0FF}
+/* chrome title with holo emphasis and round holo full stop */
+.mh-title{margin:0 0 28px!important;font:500 clamp(40px,6.2vw,96px)/.95 Geist,system-ui,sans-serif!important;letter-spacing:-.055em;padding-bottom:.08em;background:linear-gradient(180deg,#fff 18%,#C9C9D2 60%,#8E8E9A 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.mh-title em{font-style:normal;font-weight:300;background:var(--h-holo);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:hshift 8s linear infinite}
+.pd{display:inline-block;width:.15em;height:.15em;margin-left:.04em;border-radius:50%;line-height:0;color:transparent;-webkit-text-fill-color:transparent;overflow:hidden;vertical-align:.01em;background:var(--h-holo);background-size:300% 100%;box-shadow:0 0 .2em rgba(158,231,255,.35);animation:hshift 8s linear infinite}
+/* shared footer: network switcher + dot-matrix wordmark */
+.mh-foot{position:relative;z-index:2;margin-top:80px;padding:56px clamp(16px,5vw,80px) 28px;border-top:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(0,0,0,.2),#000 60%);font:12px/1.5 'Geist Mono',ui-monospace,monospace;color:#8A8A96}
+.mh-foot a{color:inherit;text-decoration:none}
+.mh-net,.mh-word,.mh-meta,.mh-extra{width:100%;box-sizing:border-box}
+.mh-net{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;max-width:1320px;margin:0 auto}
+.mh-net a{position:relative;display:flex;flex-direction:column;gap:6px;padding:18px 20px;border-radius:18px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.008));transition:border-color .25s,transform .25s,background .25s;min-width:0}
+.mh-net a:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
+.mh-net a[aria-current]{border-color:transparent;background:linear-gradient(#08080c,#08080c) padding-box,var(--h-holo) border-box}
+.mh-net small{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#6A6A76}
+.mh-net b{font:500 20px/1.1 Geist,system-ui,sans-serif;letter-spacing:-.03em;color:#EDEDF2;overflow-wrap:anywhere}
+.mh-net span{color:#8A8A96}
+.mh-net a[aria-current] small::after{content:' · you are here';color:#7EF0FF}
+.mh-net a::after{content:'↗';position:absolute;right:18px;top:16px;color:#6A6A76;transition:color .2s,transform .2s}
+.mh-net a:hover::after{color:#7EF0FF;transform:translate(2px,-2px)}
+.mh-word{display:block;width:100%;max-width:1320px;height:clamp(110px,16vw,240px);margin:34px auto 18px;cursor:crosshair}
+.mh-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 20px;max-width:1320px;margin:0 auto;padding-top:18px;border-top:1px solid rgba(255,255,255,.06)}
+.mh-meta a:hover{color:#7EF0FF}
+.mh-extra{max-width:1320px;margin:18px auto 0;color:#6A6A76;font-size:11px}
+.mh-extra a{text-decoration:underline;text-decoration-color:rgba(255,255,255,.2)}
+@media(max-width:760px){.mh-net{grid-template-columns:1fr}.mh-foot{padding-top:40px}}
+/* shared brand badge: [MH] // site */
+.mh-mark{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border:1px solid transparent;border-radius:8px;font:600 11px/1 'Geist Mono',ui-monospace,monospace;letter-spacing:0;color:#EDEDF2;background:linear-gradient(#000,#000) padding-box,var(--h-holo) border-box;box-shadow:0 0 18px rgba(158,231,255,.12)}
+.mh-slash{color:#6A6A76;margin:0 2px}

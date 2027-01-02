@@ -188,7 +188,7 @@ function frame(now){
   // instrument ring: longitude ticks that turn with the globe
   { const rr = R*1.1, acc = css("--acc"); ctx.save(); ctx.translate(W/2, H/2); ctx.strokeStyle = "rgba(143,184,255,.28)"; ctx.lineWidth = 1;
     ctx.setLineDash([2, 5]); ctx.beginPath(); ctx.arc(0, 0, R*1.17, 0, 7); ctx.stroke(); ctx.setLineDash([]);
-    ctx.font = "500 10px 'JetBrains Mono', monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "500 10px 'Geist Mono', ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     for (let d = 0; d < 360; d += 5){ const a = (d - lam)*D - Math.PI/2, big = d % 30 === 0, l = big ? 9 : 4;
       ctx.strokeStyle = big ? "rgba(255,233,168,.55)" : "rgba(143,184,255,.3)"; ctx.beginPath(); ctx.moveTo(Math.cos(a)*rr, Math.sin(a)*rr); ctx.lineTo(Math.cos(a)*(rr+l), Math.sin(a)*(rr+l)); ctx.stroke();
       if (big && R > 170){ ctx.fillStyle = "rgba(200,212,232,.55)"; const lab = String(((d+180)%360)-180); ctx.fillText(lab, Math.cos(a)*(rr+20), Math.sin(a)*(rr+20)); } }
@@ -231,7 +231,7 @@ function frame(now){
     const tt = new Date(l.net) - Date.now();
     if (tt > -36e5 && tt < 48*36e5){ const g = ctx.createLinearGradient(p[0], p[1], p[0], p[1]-46); g.addColorStop(0, "rgba(126,240,255,.8)"); g.addColorStop(1, "rgba(126,240,255,0)");
       ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p[0], p[1]-6); ctx.lineTo(p[0], p[1]-46); ctx.stroke();
-      ctx.fillStyle = col("rocket"); ctx.font = "600 10px 'JetBrains Mono', monospace"; ctx.fillText(tminus(new Date(l.net)).replace(/:\d\d$/, ""), p[0]+6, p[1]-38); }
+      ctx.fillStyle = col("rocket"); ctx.font = "600 10px 'Geist Mono', ui-monospace, monospace"; ctx.fillText(tminus(new Date(l.net)).replace(/:\d\d$/, ""), p[0]+6, p[1]-38); }
     ctx.fillStyle = col("rocket"); ctx.globalAlpha = hot ? .3 : 1; ctx.beginPath(); ctx.moveTo(p[0], p[1]-7); ctx.lineTo(p[0]+4.5, p[1]+3); ctx.lineTo(p[0]-4.5, p[1]+3); ctx.closePath(); ctx.fill();
     ctx.globalAlpha = 1; pts.push([p[0], p[1], "launch", l]); }
   // Moon sub-point
@@ -239,14 +239,14 @@ function frame(now){
     ctx.fillStyle = "#1a2234"; ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, 7); ctx.fill();
     ctx.fillStyle = "#efe8cf"; ctx.beginPath(); ctx.arc(p[0], p[1], 7, -Math.PI/2, Math.PI/2, mo.elong >= 180); ctx.ellipse(p[0], p[1], 7*Math.abs(1-2*mo.k), 7, 0, Math.PI/2, -Math.PI/2, (mo.k < .5) === (mo.elong < 180)); ctx.fill();
     ctx.strokeStyle = "rgba(255,233,168,.45)"; ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, 7); ctx.stroke();
-    ctx.fillStyle = "rgba(239,232,207,.9)"; ctx.font = "600 11px 'JetBrains Mono', monospace"; ctx.fillText("Moon", p[0]+11, p[1]+4); pts.push([p[0], p[1], "moon", null]); } }
+    ctx.fillStyle = "rgba(239,232,207,.9)"; ctx.font = "600 11px 'Geist Mono', ui-monospace, monospace"; ctx.fillText("Moon", p[0]+11, p[1]+4); pts.push([p[0], p[1], "moon", null]); } }
   // ISS
   if (on.has("iss")) drawISS(now);
   // reticle
   const tgt = selTarget();
   if (tgt){ const p = proj(tgt[0], tgt[1], tgt[2] || 1); if (p[2] > 0){ const r = 13; ctx.strokeStyle = css("--acc"); ctx.lineWidth = 1.5;
     for (const [a, b] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ ctx.beginPath(); ctx.moveTo(p[0]+a*r, p[1]+b*(r-6)); ctx.lineTo(p[0]+a*r, p[1]+b*r); ctx.lineTo(p[0]+a*(r-6), p[1]+b*r); ctx.stroke(); }
-    const lab = `${Math.abs(tgt[0]).toFixed(2)}°${tgt[0] < 0 ? "S" : "N"} ${Math.abs(tgt[1]).toFixed(2)}°${tgt[1] < 0 ? "W" : "E"}`; ctx.font = "600 11px 'JetBrains Mono', monospace";
+    const lab = `${Math.abs(tgt[0]).toFixed(2)}°${tgt[0] < 0 ? "S" : "N"} ${Math.abs(tgt[1]).toFixed(2)}°${tgt[1] < 0 ? "W" : "E"}`; ctx.font = "600 11px 'Geist Mono', ui-monospace, monospace";
     const tw = ctx.measureText(lab).width, lx = Math.min(W - tw - 14, p[0] + r + 8); ctx.fillStyle = css("--acc"); ctx.fillRect(lx, p[1]-9, tw+10, 18); ctx.fillStyle = "#1a1400"; ctx.fillText(lab, lx+5, p[1]+4); } }
   requestAnimationFrame(frame);
 }
@@ -269,7 +269,7 @@ function drawISS(now){
   if (L.issLive){ ctx.strokeStyle = "rgba(255,233,168,.25)"; ctx.beginPath(); const fr = 22; // ~2,200 km footprint
     for (let a = 0; a <= 360; a += 10){ const p = proj(la + fr*Math.cos(a*D), lo + fr*Math.sin(a*D)/Math.max(.2, Math.cos(la*D))); a ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); } ctx.stroke(); }
   ctx.fillStyle = css("--acc"); ctx.fillRect(h[0]-5, h[1]-1.5, 10, 3); ctx.fillRect(h[0]-1.5, h[1]-5, 3, 10);
-  ctx.font = "600 11px 'JetBrains Mono', monospace"; const il = L.issLive ? "ISS" : "ISS (approx.)", iw = ctx.measureText(il).width;
+  ctx.font = "600 11px 'Geist Mono', ui-monospace, monospace"; const il = L.issLive ? "ISS" : "ISS (approx.)", iw = ctx.measureText(il).width;
   ctx.fillText(il, h[0]+8+iw > W-6 ? h[0]-8-iw : h[0]+8, h[1]-6);
   pts.push([h[0], h[1], "iss", null]);
 }
@@ -569,9 +569,9 @@ function drawKp(){
   const w = kpfig.clientWidth, h = kpfig.clientHeight, rows = L.kp.slice(-56); if (!w || !rows.length){ kpsvg.innerHTML = ""; return; }
   const bw = w/rows.length, y = v => h - 16 - (v/9)*(h - 24);
   kpsvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  kpsvg.innerHTML = `<line x1="0" x2="${w}" y1="${y(5)}" y2="${y(5)}" stroke="#ff7a45" stroke-dasharray="3 3" opacity=".6"/><text x="${w-2}" y="${y(5)-4}" fill="#ff7a45" font-size="11" text-anchor="end" font-family="JetBrains Mono">storm</text>` +
+  kpsvg.innerHTML = `<line x1="0" x2="${w}" y1="${y(5)}" y2="${y(5)}" stroke="#ff7a45" stroke-dasharray="3 3" opacity=".6"/><text x="${w-2}" y="${y(5)-4}" fill="#ff7a45" font-size="11" text-anchor="end" font-family="Geist Mono, monospace">storm</text>` +
     rows.map((r, i) => `<rect x="${(i*bw+1).toFixed(1)}" y="${y(r[1]).toFixed(1)}" width="${Math.max(1, bw-2).toFixed(1)}" height="${(h-16-y(r[1])).toFixed(1)}" rx="1.5" fill="${kpColor(r[1]).replace(/var\((--[a-z]+)\)/, (_, v) => css(v))}"><title>${new Date(r[0]).toISOString().slice(0,16).replace("T"," ")} · Kp ${r[1]}</title></rect>`).join("") +
-    `<text x="0" y="${h-2}" fill="#8a97ad" font-size="11" font-family="JetBrains Mono">${new Date(rows[0][0]).toISOString().slice(5,10)}</text><text x="${w}" y="${h-2}" fill="#8a97ad" font-size="11" text-anchor="end" font-family="JetBrains Mono">now</text>`;
+    `<text x="0" y="${h-2}" fill="#8a97ad" font-size="11" font-family="Geist Mono, monospace">${new Date(rows[0][0]).toISOString().slice(5,10)}</text><text x="${w}" y="${h-2}" fill="#8a97ad" font-size="11" text-anchor="end" font-family="Geist Mono, monospace">now</text>`;
 }
 const kpRO = new ResizeObserver(drawKp); kpRO.observe(kpfig);
 
@@ -599,7 +599,7 @@ function renderRadar(items, T){
   const svg = $("#radar"), now = Date.now(), maxd = 14; // radius ∝ √age so recent papers spread out
   $(".radar").style.setProperty("--c", `var(${T.c})`);
   let g = `<g fill="none" stroke="rgba(143,184,255,.22)"><circle r="100"/><line x1="-104" x2="104"/><line y1="-104" y2="104"/></g>`;
-  g += [[1,"1d"],[3.5,"3.5d"],[7,"7d"],[14,"14d"]].map(([d, t]) => `<circle r="${(10 + 90*Math.sqrt(d/maxd)).toFixed(1)}" fill="none" stroke="rgba(143,184,255,.14)" stroke-dasharray="1 3"/><text x="3" y="${-(10 + 90*Math.sqrt(d/maxd)) + 8}" fill="#8a97ad" font-size="6.5" font-family="JetBrains Mono">${t}</text>`).join("");
+  g += [[1,"1d"],[3.5,"3.5d"],[7,"7d"],[14,"14d"]].map(([d, t]) => `<circle r="${(10 + 90*Math.sqrt(d/maxd)).toFixed(1)}" fill="none" stroke="rgba(143,184,255,.14)" stroke-dasharray="1 3"/><text x="3" y="${-(10 + 90*Math.sqrt(d/maxd)) + 8}" fill="#8a97ad" font-size="6.5" font-family="Geist Mono, monospace">${t}</text>`).join("");
   g += items.map((p, i) => { const age = (now - pdate(p.d))/864e5, j = hash(p.t + "r"), a = hash(p.t)*Math.PI*2;
     const r = isNaN(age) ? 96 : 10 + 90*Math.sqrt(Math.max(0, Math.min(1, (Math.max(0, age) + j*.95)/maxd)));
     return `<circle class="blip" data-pi="${i}" cx="${(Math.cos(a)*r).toFixed(1)}" cy="${(Math.sin(a)*r).toFixed(1)}" r="3.2" fill="${css(T.c)}" opacity="${(1 - r/140).toFixed(2)}"><title>${esc(p.t)}</title></circle>`; }).join("");
