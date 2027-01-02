@@ -62,7 +62,7 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
   window.holoScramble = scrambleNode;
   // headings decrypt the first time they enter view (pages that already scramble mark theirs data-scr)
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }, { threshold: .25, rootMargin: '0px 0px -8% 0px' });
-  const arm = () => document.querySelectorAll('main h1:not([data-scr]):not([data-hc]), main h2:not([data-scr]):not([data-hc])').forEach((h) => { h.dataset.hc = 1; if (reduce || h.closest('[data-no-hc]') || h.getBoundingClientRect().top < innerHeight) return; h.classList.add('h-rev'); io.observe(h); });
+  const arm = () => document.querySelectorAll('main h1:not([data-scr]):not([data-hc]), main h2:not([data-scr]):not([data-hc]), h2.mh-title:not([data-scr]):not([data-hc])').forEach((h) => { h.dataset.hc = 1; if (reduce || h.closest('[data-no-hc]') || h.getBoundingClientRect().top < innerHeight) return; h.classList.add('h-rev'); io.observe(h); });
   arm(); new MutationObserver(arm).observe(document.body, { childList: true, subtree: true });
   // nav links flicker-decrypt on hover
 

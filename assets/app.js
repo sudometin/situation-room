@@ -752,11 +752,7 @@ const revealIO = new IntersectionObserver(es => { for (const en of es) if (en.is
 function armReveals(root = document){
   root.querySelectorAll(".desk > .card, .desk > .stack, .fcard, .plist li, .radar").forEach((el, i) => { if (el.classList.contains("reveal")) return; el.classList.add("reveal"); el.style.setProperty("--d", (i % 4)*70 + "ms"); revealIO.observe(el); });
 }
-const GLYPHS = "!<>-_\\/[]{}=+*^?#01";
-const scrambleIO = new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting){ scrambleIO.unobserve(en.target); if (reduce) continue;
-  const el = en.target, txt = el.textContent; let f = 0; const total = 26;
-  const iv = setInterval(() => { f++; el.textContent = [...txt].map((ch, i) => ch === " " || i < (f/total)*txt.length ? ch : GLYPHS[(Math.random()*GLYPHS.length)|0]).join(""); if (f >= total){ clearInterval(iv); el.textContent = txt; } }, 28); } }, {threshold:.6});
-document.querySelectorAll(".band h2").forEach(h => scrambleIO.observe(h));
+// section headings: the shared kit (holo.js) glides them in; no text rewriting here
 const revealMO = new MutationObserver(() => armReveals()); revealMO.observe(document.querySelector(".desk").parentNode.parentNode, {childList:true, subtree:true});
 
 /* ---------- boot ---------- */

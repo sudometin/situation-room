@@ -97,3 +97,4 @@
 .mh-snd{font:inherit;color:inherit;background:none;border:1px solid rgba(255,255,255,.1);border-radius:999px;padding:3px 10px;cursor:pointer}
 .mh-snd:hover{color:#fff;border-color:rgba(255,255,255,.28)}
 .mh-snd[aria-pressed=true]::before{content:'● ';color:#8EF3C0}
+.mh-title em,.h-text{padding-right:.09em;margin-right:-.09em}
