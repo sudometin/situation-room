@@ -45,7 +45,7 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
     const el = e.target.closest?.('.h-foil,.h-tilt'); if (!el) return;
     const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
     el.style.setProperty('--mx', (x * 100).toFixed(1) + '%'); el.style.setProperty('--my', (y * 100).toFixed(1) + '%'); el.style.setProperty('--mxn', x.toFixed(3));
-    if (el.classList.contains('h-tilt')) { el.style.setProperty('--rx', ((.5 - y) * 7).toFixed(2) + 'deg'); el.style.setProperty('--ry', ((x - .5) * 9).toFixed(2) + 'deg'); }
+    if (el.classList.contains('h-tilt')) { el.style.setProperty('--rx', ((.5 - y) * 3).toFixed(2) + 'deg'); el.style.setProperty('--ry', ((x - .5) * 4).toFixed(2) + 'deg'); }
   }, { passive: true });
   document.addEventListener('pointerout', (e) => { const el = e.target.closest?.('.h-tilt'); if (el && !el.contains(e.relatedTarget)) { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); } });
 })();
@@ -190,4 +190,16 @@ gl_FragColor=vec4(max(c,0.),1.);}`;
     paint(); meta.appendChild(bt);
   };
   mount(); if (!document.querySelector('.mh-snd')) { const mo = new MutationObserver(() => { mount(); if (document.querySelector('.mh-snd')) mo.disconnect(); }); mo.observe(document.body, { childList: true, subtree: true }); }
+})();
+
+// ================= MH//OS · smooth rise: cards fade and lift in as they enter view, staggered per row =================
+(() => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+  const SEL = '.nc, .ncard, .build, .pub, .opscell, .tile, main .card, main .cell, .fcard, .lead, .pg, .mh-net a';
+  const io = new IntersectionObserver((es) => {
+    const vis = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left);
+    vis.forEach((e, i) => { e.target.style.transitionDelay = `${Math.min(i, 6) * 70}ms`; e.target.classList.add('mh-up'); io.unobserve(e.target); setTimeout(() => { e.target.style.transitionDelay = ''; e.target.classList.remove('mh-rise', 'mh-up'); }, 1700); });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: .08 });
+  const arm = () => document.querySelectorAll(SEL).forEach((el) => { if (el.dataset.rise) return; el.dataset.rise = 1; if (el.getBoundingClientRect().top < innerHeight * .92) return; el.classList.add('mh-rise'); io.observe(el); });
+  arm(); setTimeout(arm, 600);
 })();
